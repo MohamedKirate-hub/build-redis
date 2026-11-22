@@ -18,9 +18,7 @@ def main():
     with socket.create_server(("localhost", 6379), reuse_port=True) as server:
         conn, _ = server.accept()
         while True:
-            threading.Thread(
-                    target=client_response, args=(conn,)
-                    ).start()
+            threading.Thread(target=client_response, args=(conn,)).start()
 
 if __name__ == "__main__":
     main()
