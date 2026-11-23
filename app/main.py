@@ -8,7 +8,7 @@ def parse_arg(data: bytes):
 
 def parse_args(data: bytes):
     print(data)
-    count = int(data[1].decode())
+    count = int(data[1:3].decode())
     args = data.split(b"\r\n")
     res = []
     for arg in args[1:count]:
