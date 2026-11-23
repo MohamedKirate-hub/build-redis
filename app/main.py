@@ -1,19 +1,39 @@
 import socket  # noqa: F401
 import threading
 
-def parse_arg(data: bytes):
-    head, content = data.split(b"\r\n", 1)
-    length = int(head[1:].decode())
-    return content[:length].decode()
+def read_line(data: bytes, pos: int):
+    end = data.index(b"\r\n", pos)
+    return int(data[pos:end]), end + 2
 
-def parse_args(data: bytes):
-    count = int(data[1:3].decode())
-    args = data.split(b"\r\n")
+def parse_bulk_string(data: bytes, pos: int):
+    if data[pos:pos+1] != b"$":
+        raise ValueError("Expected bulk string")
+
+    content_len, pos = read_line(data, pos + 1)
+
+    if content_len == -1:
+        return None, pos
+
+    if content_len < -1:
+        raise ValueError("Invalid bulk string length")
+
+    end = pos + content_len
+    if data[end: end+2] != b'\r\n':
+        raise ValueError("Missing CRLF after bulk string")
+
+    return data[pos:end].decode(encoding="utf-8"), end+2
+
+def parse_array(data: bytes):
+    if data[:1] != b"*":
+        raise ValueError("Expected array")
+
+    count, pos = read_line(data, 1)
     res = []
-    print(args)
-    for arg in args[1:count]:
-        res.append(parse_arg(arg))
-    return arg
+    for _ in range(count):
+        content, pos = parse_bulk_string(data, pos)
+        res.append(content)
+    return res
+
 
 def bulk_string(data: str):
     return (
@@ -29,7 +49,7 @@ def client_response(conn):
         data = conn.recv(1024)
         if not data:
             break
-        args = parse_args(data)
+        args = parse_array(data)
         if args[0].upper() == "ECHO":
             conn.sendall(bulk_string(args[1]))
         elif args[0].upper() == "PING":
