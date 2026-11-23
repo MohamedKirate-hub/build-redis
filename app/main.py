@@ -7,6 +7,7 @@ def parse_arg(data: bytes):
     return content[:length].decode()
 
 def parse_args(data: bytes):
+    print(data)
     count = int(data[1].decode())
     args = data.split(b"\r\n")
     res = []
