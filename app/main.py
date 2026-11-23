@@ -28,7 +28,7 @@ def client_response(conn):
         data = conn.recv(1024)
         if not data:
             break
-        args = parse_args(args)
+        args = parse_args(data)
         if args[0].upper() == "ECHO":
             conn.sendall(bulk_string(args[1]))
         elif args[0].upper() == "PING":
