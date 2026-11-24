@@ -35,6 +35,7 @@ def parse_array(data: bytes):
     return res
 
 def redis_commands(data: list, databse: dict, conn):
+    print(data)
     command = data[0].upper()
     if command == "SET":
         if len(data) == 2:
