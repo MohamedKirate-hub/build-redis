@@ -3,7 +3,7 @@ import threading
 import time
 
 def database_checker(database):
-    for key in database:
+    for key in list(database.key()):
         if database[key]["expire_time"]:
             if time.time() >= database[key]["time"]:
                 database.pop(key)
