@@ -10,6 +10,7 @@ def database_checker(database):
     return database
 
 def create_value(data: list, database: dict):
+    print(data)
     if len(data) == 5:
         key = data[1]
         value = data[2]
