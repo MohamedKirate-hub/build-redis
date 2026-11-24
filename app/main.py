@@ -52,9 +52,9 @@ def redis_commands(data: list, database: dict, conn):
             conn.sendall(bulk_string(value))
 
     elif command == "ECHO":
-        conn.sendall(bulk_string(args[1]))
+        conn.sendall(bulk_string(data[1]))
 
-    elif args[0].upper() == "PING":
+    elif command == "PING":
         conn.sendall(b"+PONG\r\n")
 
     return database
