@@ -34,6 +34,29 @@ def parse_array(data: bytes):
         res.append(content)
     return res
 
+def redis_commands(data: list, databse: dict, conn):
+    command = data[0].upper()
+    if command == "SET":
+        if len(data) == 2:
+            raise ValueError()
+        key, value = data[1:3]
+        database[key] = value
+        conn.sendall(b"+OK\r\n")
+        
+    elif command == "GET":
+        value = database.get(data[1], None)
+        if value is None:
+            conn.sendall(b"$-1\r\n")
+        else:
+            conn.sendall(bulk_string(data[1]))
+
+    elif command == "ECHO":
+        conn.sendall(bulk_string(args[1]))
+
+    elif args[0].upper() == "PING":
+        conn.sendall(b"+PONG\r\n")
+
+    return database
 
 def bulk_string(data: str):
     return (
@@ -45,15 +68,13 @@ def bulk_string(data: str):
     )
 
 def client_response(conn):
+    database = dict()
     while True:
         data = conn.recv(1024)
         if not data:
             break
         args = parse_array(data)
-        if args[0].upper() == "ECHO":
-            conn.sendall(bulk_string(args[1]))
-        elif args[0].upper() == "PING":
-            conn.sendall(b"+PONG\r\n")
+        database = redis_commands(data, database, conn)
     conn.close()
 
 def main():
