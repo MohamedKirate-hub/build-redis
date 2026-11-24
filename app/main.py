@@ -76,6 +76,7 @@ def redis_commands(data: list, database: dict, conn):
         conn.sendall(b"+OK\r\n")
         
     elif command == "GET":
+        database = database_checker(database)
         value = database.get(data[1], None)
         if value is None:
             conn.sendall(b"$-1\r\n")
