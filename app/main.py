@@ -10,7 +10,6 @@ def database_checker(database):
     return database
 
 def create_value(data: list, database: dict):
-    print(data)
     if len(data) == 5:
         key = data[1]
         value = data[2]
@@ -24,7 +23,7 @@ def create_value(data: list, database: dict):
                 "time": time.time() + expire_time
                 }
 
-    if len(data) == 3:
+    elif len(data) == 3:
         key = data[1]
         value = data[2]
         database[key] = {
