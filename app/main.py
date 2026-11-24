@@ -75,7 +75,7 @@ def client_response(conn):
         if not data:
             break
         args = parse_array(data)
-        database = redis_commands(data, database, conn)
+        database = redis_commands(args, database, conn)
     conn.close()
 
 def main():
