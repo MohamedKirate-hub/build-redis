@@ -1,5 +1,38 @@
 import socket  # noqa: F401
 import threading
+import time
+
+def database_checker(database):
+    for key in database:
+        if database[key]["expire_time"]:
+            if time.time() >= database[key]["time"]:
+                database.pop(key)
+    return database
+
+def create_value(data: list, database: dict):
+    if len(data) == 5:
+        key = data[1]
+        value = data[2]
+        expire_flag = data[3].upper()
+        expire_time = int(data[4])
+        if expire_flag == "PX":
+            expire_time /= 1000
+        database[key] = {
+                "value": value,
+                "expire_time": True,
+                "time": time.time() + expire_time
+                }
+
+    if len(data) == 3:
+        key = data[1]
+        value = data[2]
+        database[key] = {
+                "value": value,
+                "expire_time": False
+                }
+    else:
+        raise ValueError()
+    return database
 
 def read_line(data: bytes, pos: int):
     end = data.index(b"\r\n", pos)
@@ -35,13 +68,11 @@ def parse_array(data: bytes):
     return res
 
 def redis_commands(data: list, database: dict, conn):
-    print(data)
     command = data[0].upper()
     if command == "SET":
         if len(data) == 2:
             raise ValueError()
-        key, value = data[1:3]
-        database[key] = value
+        database = create_value(data, database)
         conn.sendall(b"+OK\r\n")
         
     elif command == "GET":
@@ -71,6 +102,7 @@ def bulk_string(data: str):
 def client_response(conn):
     database = dict()
     while True:
+        database = database_checker(database)
         data = conn.recv(1024)
         if not data:
             break
