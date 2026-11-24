@@ -49,7 +49,7 @@ def redis_commands(data: list, database: dict, conn):
         if value is None:
             conn.sendall(b"$-1\r\n")
         else:
-            conn.sendall(bulk_string(data[1]))
+            conn.sendall(bulk_string(value))
 
     elif command == "ECHO":
         conn.sendall(bulk_string(args[1]))
