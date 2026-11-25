@@ -32,6 +32,7 @@ class RedisCommands:
         response = b"*" + str(len(self.database[key][start:end])).encode() + b"\r\n"
         if end > 0:
             end += 1
+        print(f"start: {start} end: {end}")
         for item in self.database[key][start:end]:
             response += self.bulk_string(str(item))
         return response
