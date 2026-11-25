@@ -18,7 +18,7 @@ class RedisCommands:
     def get_database(self):
         return self.database
     
-    def rpush(self, key, *values):
+    def rpush(self, key, values):
         if key not in self.database:
             self.database[key] = []
         self.database[key].extend(values)
