@@ -36,8 +36,7 @@ class RedisCommands:
         if key not in self.database:
             return b"*0\r\n"
 
-        if end > 0:
-            end = len(self.database[key]) - end + 1
+        end = len(self.database[key]) - end + 1
         response = b"*" + str(len(self.database[key][start:end])).encode() + b"\r\n"
         for item in self.database[key][start:end]:
             response += self.bulk_string(str(item))
