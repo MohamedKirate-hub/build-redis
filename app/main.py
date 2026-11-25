@@ -22,9 +22,16 @@ class RedisCommands:
         if key not in self.database:
             self.database[key] = []
         self.database[key].extend(values)
-        print(self.database)
         key_len = len(self.database[key])
         return (b":" + str(key_len).encode() + b"\r\n")
+
+    def lrange(self, key: str, start: int, end: int):
+        if key not in self.database:
+            raise ValueError()
+        response = b"*" + str(len(self.database[key][start:end])) + b"\r\n"
+        for item in self.database[key]:
+            response += (b"$1\r\n" + str(item).encode() + "\r\n")
+        return response
 
     def retrieve(self, key):
         value = self.database.get(key, None)
@@ -78,6 +85,13 @@ class RedisCommands:
                 self.conn.sendall(self.bulk_string(value))
         elif data[0] == "RPUSH":
             value = self.rpush(data[1], data[2:])
+            self.conn.sendall(value)
+
+        elif data[0] == "LRANGE":
+            if len(data) != 4:
+                raise ValueError()
+
+            value = self.lrange(data[1], data[2], data[3])
             self.conn.sendall(value)
 
         elif data[0] == "PING":
