@@ -59,6 +59,12 @@ class RedisCommands:
             return b":0\r\n"
         return (b":" + str(len(self.database[key])).encode() + b"\r\n")
 
+    def lpop(self, key):
+        if key not in self.database or len(self.database[key]) == 0:
+            return b"$-1\r\n"
+        value = self.database[key].pop()
+        return self.bulk_string(value)
+
     def retrieve(self, key):
         value = self.database.get(key, None)
         if value is None:
@@ -128,8 +134,13 @@ class RedisCommands:
                                 int(data[2]),
                                 int(data[3]))
             self.conn.sendall(value)
+
         elif data[0] == "LLEN":
             value = self.llen(data[1])
+            self.conn.sendall(value)
+
+        elif data[0] == "LPOP":
+            value = self.lpop(data[1])
             self.conn.sendall(value)
 
         elif data[0] == "PING":
