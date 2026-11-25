@@ -22,7 +22,7 @@ class RedisCommands:
         if key not in self.database:
             self.database[key] = []
         self.database[key].extend(values)
-        print(values)
+        print(self.database)
         key_len = len(self.database[key])
         return (b":" + str(key_len).encode() + b"\r\n")
 
