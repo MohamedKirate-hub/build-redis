@@ -91,7 +91,7 @@ class RedisCommands:
             if len(data) != 4:
                 raise ValueError()
             if not data[1].isdigit() or not data[2].isdigit():
-                raise ValueError()
+                raise ValueError("here")
 
             value = self.lrange(data[1],
                                 int(data[2]),
