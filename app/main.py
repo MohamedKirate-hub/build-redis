@@ -31,6 +31,13 @@ class RedisCommands:
         self.database[key].extend(values)
         key_len = len(self.database[key])
         return (b":" + str(key_len).encode() + b"\r\n")
+    
+    def lpush(self, key, values):
+        if key not in self.database:
+            self.database[key] = []
+        self.database[key].extend(values[::-1])
+        key_len = len(self.database[key])
+        return (b":" + str(key_len).encode() + b"\r\n")
 
     def lrange(self, key: str, start: int, end: int):
         if key not in self.database:
@@ -96,6 +103,10 @@ class RedisCommands:
                 self.conn.sendall(self.bulk_string(value))
 
         elif data[0] == "RPUSH":
+            value = self.rpush(data[1], data[2:])
+            self.conn.sendall(value)
+        
+        elif data[0] == "LPUSH":
             value = self.rpush(data[1], data[2:])
             self.conn.sendall(value)
 
