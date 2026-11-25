@@ -76,6 +76,7 @@ class RedisCommands:
             else:
                 self.conn.sendall(self.bulk_string(value))
         elif data[0] == "RPUSH":
+            print(data)
             value = self.rpush(data[1], data[1:])
             self.conn.sendall(value)
 
