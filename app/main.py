@@ -90,8 +90,12 @@ class RedisCommands:
         elif data[0] == "LRANGE":
             if len(data) != 4:
                 raise ValueError()
+            if not data[1].isdigit() or not data[2].isdigit():
+                raise ValueError()
 
-            value = self.lrange(data[1], data[2], data[3])
+            value = self.lrange(data[1],
+                                int(data[2]),
+                                int(data[3]))
             self.conn.sendall(value)
 
         elif data[0] == "PING":
