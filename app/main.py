@@ -129,7 +129,7 @@ class RedisCommands:
                                 int(data[3]))
             self.conn.sendall(value)
         elif data[0] == "LLEN":
-            value = self.llan(data[1])
+            value = self.llen(data[1])
             self.conn.sendall(value)
 
         elif data[0] == "PING":
