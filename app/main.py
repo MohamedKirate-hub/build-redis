@@ -110,7 +110,7 @@ class RedisCommands:
             self.conn.sendall(value)
         
         elif data[0] == "LPUSH":
-            value = self.rpush(data[1], data[2:])
+            value = self.lpush(data[1], data[2:])
             self.conn.sendall(value)
 
         elif data[0] == "LRANGE":
