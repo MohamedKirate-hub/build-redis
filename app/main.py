@@ -56,7 +56,7 @@ class RedisCommands:
 
     def llen(self, key):
         if key not in self.database:
-            return b"$0\r\n"
+            return b":0\r\n"
         return (b":" + str(len(self.database[key])).encode() + b"\r\n")
 
     def retrieve(self, key):
