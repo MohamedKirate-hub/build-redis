@@ -54,6 +54,11 @@ class RedisCommands:
             response += self.bulk_string(str(item))
         return response
 
+    def llen(self, key):
+        if key not in self.database:
+            return b"$0\r\n"
+        return (b":" + str(len(self.database[key])).encode()) + b"\r\n")
+
     def retrieve(self, key):
         value = self.database.get(key, None)
         if value is None:
@@ -122,6 +127,9 @@ class RedisCommands:
             value = self.lrange(data[1],
                                 int(data[2]),
                                 int(data[3]))
+            self.conn.sendall(value)
+        elif data[0] == "LLEN":
+            value = self.llan(data[1])
             self.conn.sendall(value)
 
         elif data[0] == "PING":
