@@ -90,7 +90,7 @@ class RedisCommands:
         elif data[0] == "LRANGE":
             if len(data) != 4:
                 raise ValueError()
-            if not data[1].isdigit() or not data[2].isdigit():
+            if not data[2].isdigit() or not data[3].isdigit():
                 raise ValueError("here")
 
             value = self.lrange(data[1],
