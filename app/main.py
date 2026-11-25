@@ -35,7 +35,10 @@ class RedisCommands:
     def lpush(self, key, values):
         if key not in self.database:
             self.database[key] = []
-        self.database[key].extend(values[::-1])
+
+        for value in values:
+            self.database[key].insert(0, value)
+
         key_len = len(self.database[key])
         return (b":" + str(key_len).encode() + b"\r\n")
 
