@@ -22,6 +22,7 @@ class RedisCommands:
         if key not in self.database:
             self.database[key] = []
         self.database[key].extend(values)
+        print(values)
         key_len = len(self.database[key])
         return (b":" + str(key_len).encode() + b"\r\n")
 
@@ -76,7 +77,6 @@ class RedisCommands:
             else:
                 self.conn.sendall(self.bulk_string(value))
         elif data[0] == "RPUSH":
-            print(data)
             value = self.rpush(data[1], data[1:])
             self.conn.sendall(value)
 
