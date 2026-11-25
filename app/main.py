@@ -35,8 +35,10 @@ class RedisCommands:
     def lrange(self, key: str, start: int, end: int):
         if key not in self.database:
             return b"*0\r\n"
-
-        end = len(self.database[key]) - end + 1
+        if end < 0:
+            end = len(self.database[key]) - end + 1
+        else:
+            end += 1
         response = b"*" + str(len(self.database[key][start:end])).encode() + b"\r\n"
         for item in self.database[key][start:end]:
             response += self.bulk_string(str(item))
