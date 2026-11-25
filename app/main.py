@@ -28,6 +28,7 @@ class RedisCommands:
     def lrange(self, key: str, start: int, end: int):
         if key not in self.database:
             raise ValueError()
+        print(self.database[key][start:end]))
         response = b"*" + str(len(self.database[key][start:end])).encode() + b"\r\n"
         for item in self.database[key]:
             response += self.bulk_string(str(item))
@@ -83,6 +84,7 @@ class RedisCommands:
                 self.conn.sendall(b"$-1\r\n")
             else:
                 self.conn.sendall(self.bulk_string(value))
+
         elif data[0] == "RPUSH":
             value = self.rpush(data[1], data[2:])
             self.conn.sendall(value)
