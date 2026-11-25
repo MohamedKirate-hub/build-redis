@@ -30,7 +30,7 @@ class RedisCommands:
             raise ValueError()
         response = b"*" + str(len(self.database[key][start:end])).encode() + b"\r\n"
         for item in self.database[key]:
-            response += (b"$1\r\n" + str(item).encode() + b"\r\n")
+            response += self.bulk_string(str(item))
         return response
 
     def retrieve(self, key):
