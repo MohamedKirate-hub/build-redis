@@ -7,6 +7,13 @@ class RedisCommands:
         self.database = database
         self.conn = conn
 
+    def __is_digit(self, s: bytes):
+        try:
+            int(s)
+            return True
+        except ValueError:
+            return False
+
     def bulk_string(self, content: str):
         return (
                 b"$"
@@ -94,7 +101,7 @@ class RedisCommands:
         elif data[0] == "LRANGE":
             if len(data) != 4:
                 raise ValueError()
-            if not data[2].isdigit() or not data[3].isdigit():
+            if not self.__is_digit(data[2]) or not self.__is_digit(data[3]):
                 raise ValueError("here")
 
             value = self.lrange(data[1],
