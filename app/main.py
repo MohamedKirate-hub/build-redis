@@ -66,7 +66,7 @@ class RedisCommands:
 
         elif data[0] == "SET":
             self.insert(data)
-            self.conn.sendall(b"+OK")
+            self.conn.sendall(b"+OK\r\n")
 
         elif data[0] == "GET":
             key = data[1]
