@@ -62,7 +62,7 @@ class RedisCommands:
     def lpop(self, key):
         if key not in self.database or len(self.database[key]) == 0:
             return b"$-1\r\n"
-        value = self.database[key].pop()
+        value = self.database[key].pop(0)
         return self.bulk_string(value)
 
     def retrieve(self, key):
