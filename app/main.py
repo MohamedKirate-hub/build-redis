@@ -18,6 +18,13 @@ class RedisCommands:
     def get_database(self):
         return self.database
     
+    def rpush(self, key, *values):
+        if key not in self.database:
+            self.database[key] = []
+        self.database[key].extend(values)
+        key_len = len(self.database[key])
+        return (b":" + str(key_len).encode() + b"\r\n")
+
     def retrieve(self, key):
         value = self.database.get(key, None)
         if value is None:
@@ -68,7 +75,10 @@ class RedisCommands:
                 self.conn.sendall(b"$-1\r\n")
             else:
                 self.conn.sendall(self.bulk_string(value))
-        
+        elif data[0] == "RPUSH":
+            value = self.rpush(data[1], data[1:])
+            self.conn.sendall(value)
+
         elif data[0] == "PING":
             self.conn.sendall(b"+PONG\r\n")
 
