@@ -75,6 +75,35 @@ class RedisCommands:
             res += self.bulk_string(value)
         return res
 
+    def blpop(self, key, timout: int):
+        value = b"*-1\r\n"
+        res = b"*2\r\n"
+        start_time = time.time() + timout
+        while True:
+            if timout == 0:
+                if key not in self.database:
+                    continue
+
+                elif len(self.database[key]) == 0:
+                    continue
+
+                elif len(self.database[key]) > 0:
+                    res += self.bulk_string(key)
+                    res += self.lpop(key)
+                    print(res)
+                    return res
+ 
+            elif key in self.database and  len(self.database[key]) == 1:
+                res += self.bulk_string(key)
+                res += self.bulk_string(self.lpop(key).decode())
+                return res
+
+            elif time.time() >= start_time:
+                break
+
+        return value
+                
+
     def retrieve(self, key):
         value = self.database.get(key, None)
         if value is None:
@@ -154,6 +183,10 @@ class RedisCommands:
                 value = self.lpop_mul(data[1], int(data[2]))
             else:
                 value = self.lpop(data[1])
+            self.conn.sendall(value)
+
+        elif data[0] == "BLPOP":
+            value = self.blpop(data[1], int(data[2]))
             self.conn.sendall(value)
 
         elif data[0] == "PING":
