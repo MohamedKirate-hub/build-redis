@@ -101,7 +101,12 @@ class RedisCommands:
                 break
 
         return value
-                
+
+    def key_type(self, key):
+        if key not in self.database:
+            return b"+none\r\n"
+        if isinstance(str, key):
+            return b"+string\r\n"
 
     def retrieve(self, key):
         value = self.database.get(key, None)
