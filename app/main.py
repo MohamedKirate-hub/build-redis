@@ -90,12 +90,11 @@ class RedisCommands:
                 elif len(self.database[key]) > 0:
                     res += self.bulk_string(key)
                     res += self.lpop(key)
-                    print(res)
                     return res
  
             elif key in self.database and  len(self.database[key]) == 1:
                 res += self.bulk_string(key)
-                res += self.bulk_string(self.lpop(key).decode())
+                res += self.lpop(key)
                 return res
 
             elif time.time() >= start_time:
@@ -186,7 +185,7 @@ class RedisCommands:
             self.conn.sendall(value)
 
         elif data[0] == "BLPOP":
-            value = self.blpop(data[1], int(data[2]))
+            value = self.blpop(data[1], float(data[2]))
             self.conn.sendall(value)
 
         elif data[0] == "PING":
