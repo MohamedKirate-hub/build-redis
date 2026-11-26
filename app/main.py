@@ -105,7 +105,7 @@ class RedisCommands:
     def key_type(self, key):
         if key not in self.database:
             return b"+none\r\n"
-        if isinstance(str, key):
+        if isinstance(key, str):
             return b"+string\r\n"
 
     def retrieve(self, key):
@@ -191,6 +191,10 @@ class RedisCommands:
 
         elif data[0] == "BLPOP":
             value = self.blpop(data[1], float(data[2]))
+            self.conn.sendall(value)
+
+        elif data[0] == "TYPE":
+            value = self.key_type(data[1])
             self.conn.sendall(value)
 
         elif data[0] == "PING":
