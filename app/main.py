@@ -58,12 +58,22 @@ class RedisCommands:
         if key not in self.database:
             return b":0\r\n"
         return (b":" + str(len(self.database[key])).encode() + b"\r\n")
-
+    
     def lpop(self, key):
         if key not in self.database or len(self.database[key]) == 0:
             return b"$-1\r\n"
+        
         value = self.database[key].pop(0)
         return self.bulk_string(value)
+
+    def lpop_mul(self, key, count: int):
+        if key not in self.database or len(self.database[key]) == 0:
+            return b"$-1\r\n"
+        res = b"*" + str(count).encode() + b"\r\n"
+        for _ in range(count):
+            value = self.database[key].pop(0)
+            res += self.bulk_string(value)
+        return res
 
     def retrieve(self, key):
         value = self.database.get(key, None)
@@ -140,7 +150,10 @@ class RedisCommands:
             self.conn.sendall(value)
 
         elif data[0] == "LPOP":
-            value = self.lpop(data[1])
+            if len(data) == 3:
+                value = self.lpop_mul(data[1], int(data[2]))
+            else:
+                value = self.lpop(data[1])
             self.conn.sendall(value)
 
         elif data[0] == "PING":
