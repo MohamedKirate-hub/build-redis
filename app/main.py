@@ -104,10 +104,10 @@ class RedisCommands:
             old_value = self.database[key][0]
             old_mls, old_seq = self.utils.convert_entry_id(old_value)
             if old_mls > new_mls:
-                raise ValueError(error_message)
+                raise ValueError("error_message")
 
             elif old_ms == new_ms and old_seq > new_seq:
-                raise ValueError(error_message)
+                raise ValueError("error_message")
 
     def rpush(self, key, values):
         if key not in self.database:
