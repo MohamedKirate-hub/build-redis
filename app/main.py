@@ -235,7 +235,7 @@ class RedisCommands:
         id = data[2]
         data = [(data[i], data[i+1]) for i in range(3, len(data), 2)]
         value = self.utils.set_stream_value(data, id)
-        mesage = self.entry_id_validator(key, id)
+        message = self.entry_id_validator(key, id)
         if message is None:
             self.lpush(key, [value])
             return self.utils.bulk_string(id)
