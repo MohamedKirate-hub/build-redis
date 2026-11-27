@@ -29,8 +29,8 @@ class RedisUtils:
             "id": id,
             "fields": {}
         }
+
         for item in data:
-            print(item)
             key, val = item
             value["fields"][key] = val
         return value
@@ -99,7 +99,7 @@ class RedisCommands:
             self.database[key] = []
 
         for value in values:
-            value = self.utilsset_value(value)
+            value = self.utils.set_value(value)
             self.database[key].insert(0, value)
 
         key_len = len(self.database[key])
@@ -114,7 +114,7 @@ class RedisCommands:
             end += 1
         response = b"*" + str(len(self.database[key][start:end])).encode() + b"\r\n"
         for item in self.database[key][start:end]:
-            response += self.utils.bulk_string(str(item))
+            response += self.utils.bulk_string(str(item.get("value")))
         return response
 
     def llen(self, key):
@@ -127,7 +127,7 @@ class RedisCommands:
             return b"$-1\r\n"
         
         value = self.database[key].pop(0)
-        return self.utils.bulk_string(value)
+        return self.utils.bulk_string(value.get("value"))
 
     def lpop_mul(self, key, count: int):
         if key not in self.database or len(self.database[key]) == 0:
@@ -135,7 +135,7 @@ class RedisCommands:
         res = b"*" + str(count).encode() + b"\r\n"
         for _ in range(count):
             value = self.database[key].pop(0)
-            res += self.utils.bulk_string(value)
+            res += self.utils.bulk_string(value.get("value"))
         return res
 
     def blpop(self, key, timout: int):
@@ -170,8 +170,7 @@ class RedisCommands:
             return b"+none\r\n"
         if self.database[key]["type"]:
             data_type = self.database[key]["type"]
-            return b"+" + data_type.encdoe() + b"\r\n"
-        
+            return b"+" + data_type.encode() + b"\r\n"
 
     def retrieve(self, key):
         value = self.database.get(key, None)
@@ -210,13 +209,14 @@ class RedisCommands:
         key = data[1]
         id = data[2]
         data = [(data[i], data[i+1]) for i in range(3, len(data), 2)]
-        print(data)
-        value = self.utils.set_stream_value(id, data)
+        value = self.utils.set_stream_value(data, id)
         self.database[key] = value
         return self.utils.bulk_string(id)
 
 class RedisExecution:
     def __init__(self, conn, database):
+        self.conn = conn
+        self.database = database
         self.commands = RedisCommands(conn=conn, database=database)
         self.utils = self.commands.utils
 
@@ -225,7 +225,7 @@ class RedisExecution:
             self.conn.sendall(self.utils.bulk_string(data[1]))
 
         elif data[0] == "SET":
-            self.insert(data)
+            self.commands.insert(data)
             self.conn.sendall(b"+OK\r\n")
 
         elif data[0] == "GET":
