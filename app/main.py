@@ -239,7 +239,7 @@ class RedisCommands:
             self.lpush(key, [value])
             return self.utils.bulk_string(id)
         except ValueError as e:
-            print(e)
+            print("hee")
             return str(e).encode() + b"\r\n"
 
 class RedisExecution:
