@@ -43,6 +43,17 @@ class RedisUtils:
                 + content.encode()
                 + b"\r\n")
 
+    def convert_entry_id(self, value):
+        if '-' not in value:
+            raise ValueError()
+
+        try:
+            mils, seq = value.split('-')
+            mils_num, seq_num = int(mils), int(seq)
+            return (mils_num, seq_num)
+        except ValueError:
+            raise ValueError()
+
 class RedisParser:
     def __init__(self):
         ...
@@ -85,6 +96,19 @@ class RedisCommands:
         self.conn = conn
         self.utils = RedisUtils(self.database)
     
+    def entry_id_validator(self, key, value: str):
+        error_message = "-ERR The ID specified in XADD is equal or smaller than the "
+        error_message += "target stream top item"
+        if key in self.database and self.database[key]:
+            new_mls, new_seq = self.utils.convert_entry_id(value)
+            old_value = self.database[key][0]
+            old_mls, old_seq = self.utils.convert_entry_id(old_value)
+            if old_mls > new_mls:
+                raise ValueError(error_message)
+
+            elif old_ms == new_ms and old_seq > new_seq:
+                raise ValueError(error_message)
+
     def rpush(self, key, values):
         if key not in self.database:
             self.database[key] = []
@@ -210,8 +234,13 @@ class RedisCommands:
         id = data[2]
         data = [(data[i], data[i+1]) for i in range(3, len(data), 2)]
         value = self.utils.set_stream_value(data, id)
-        self.database[key] = value
-        return self.utils.bulk_string(id)
+        try:
+            self.entry_id_validator(key, id)
+            self.lpush(key, [value])
+            return self.utils.bulk_string(id)
+        except ValueError as e:
+            print(e)
+            return str(e).encode() + b"\r\n"
 
 class RedisExecution:
     def __init__(self, conn, database):
