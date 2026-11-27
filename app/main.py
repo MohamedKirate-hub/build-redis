@@ -234,13 +234,15 @@ class RedisCommands:
         id = data[2]
         data = [(data[i], data[i+1]) for i in range(3, len(data), 2)]
         value = self.utils.set_stream_value(data, id)
-        try:
-            self.entry_id_validator(key, id)
-            self.lpush(key, [value])
-            return self.utils.bulk_string(id)
-        except ValueError as e:
-            print(str(e))
-            return str(e).encode() + b"\r\n"
+        self.entry_id_validator(key, id)
+        self.lpush(key, [value])
+        return self.utils.bulk_string(id)
+        #try:
+           # self.entry_id_validator(key, id)
+          #  self.lpush(key, [value])
+         #   return self.utils.bulk_string(id)
+        #except ValueError as e:
+            #return str(e).encode() + b"\r\n"
 
 class RedisExecution:
     def __init__(self, conn, database):
