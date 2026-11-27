@@ -30,6 +30,7 @@ class RedisUtils:
             "fields": {}
         }
         for item in data:
+            print(item)
             key, val = item
             value["fields"][key] = val
         return value
