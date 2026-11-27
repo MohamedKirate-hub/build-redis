@@ -6,14 +6,14 @@ class RedisUtils:
     def __init__(self, database: dict):
         self.database = database
 
-    def __is_digit(self, s: bytes):
+    def is_digit(self, s: bytes):
         try:
             int(s)
             return True
         except ValueError:
             return False
 
-    def _set_value(self, value):
+    def set_value(self, value):
         if isinstance(value, str | int):
             v_type = "string"
         else:
@@ -23,6 +23,17 @@ class RedisUtils:
                 "value": value
                 }
 
+    def set_stream_value(self, data, id=None):
+        value = {
+            "type": "stream",
+            "id": id,
+            "fields": {}
+        }
+        for item in data:
+            key, val = item
+            value["fields"][key] = val
+        return value
+
     def bulk_string(self, content: str):
         return (
                 b"$"
@@ -30,6 +41,42 @@ class RedisUtils:
                 + b"\r\n"
                 + content.encode()
                 + b"\r\n")
+
+class RedisParser:
+    def __init__(self):
+        ...
+
+    def _read_line(self, data: bytes, pos: int):
+        end = data.index(b"\r\n", pos)
+        return int(data[pos:end]), end + 2
+
+    def parse_bulk_string(self, data: bytes, pos: int):
+        if data[pos:pos+1] != b"$":
+            raise ValueError("Expected bulk string")
+
+        content_len, pos = self._read_line(data, pos + 1)
+        if content_len == -1:
+            return None, pos
+        if content_len < -1:
+            raise ValueError("Invalid bulk string length")
+        
+        end = pos + content_len
+
+        if data[end: end+2] != b'\r\n':
+            raise ValueError("Missing CRLF after bulk string")
+
+        return data[pos:end].decode(), end + 2
+
+    def parse_array(self, data: bytes):
+        if data[:1] != b"*":
+            raise ValueError("Expected array")
+
+        count, pos = self._read_line(data, 1)
+        result = []
+        for _ in range(count):
+            content, pos = self.parse_bulk_string(data, pos)
+            result.append(content)
+        return result
 
 class RedisCommands:
     def __init__(self, conn, database: dict):
@@ -41,7 +88,7 @@ class RedisCommands:
         if key not in self.database:
             self.database[key] = []
         for item in values:
-            value = self.utils._set_value(item)
+            value = self.utils.set_value(item)
             self.database[key].append(value)
         key_len = len(self.database[key])
         return (b":" + str(key_len).encode() + b"\r\n")
@@ -51,7 +98,7 @@ class RedisCommands:
             self.database[key] = []
 
         for value in values:
-            value = self.utils._set_value(value)
+            value = self.utilsset_value(value)
             self.database[key].insert(0, value)
 
         key_len = len(self.database[key])
@@ -120,8 +167,10 @@ class RedisCommands:
     def key_type(self, key):
         if key not in self.database:
             return b"+none\r\n"
-        if self.database[key]["type"] == "string":
-            return b"+string\r\n"
+        if self.database[key]["type"]:
+            data_type = self.database[key]["type"]
+            return b"+" + data_type.encdoe() + b"\r\n"
+        
 
     def retrieve(self, key):
         value = self.database.get(key, None)
@@ -141,7 +190,7 @@ class RedisCommands:
             expire_time = int(data[4])
             if expire_flag == "PX":
                 expire_time /= 1000
-            item = self.utils._set_value(value)
+            item = self.utils.set_value(value)
             item["expire"] = True
             item["expire_time"] = time.time() + expire_time
             self.database[key] = item
@@ -149,12 +198,21 @@ class RedisCommands:
         elif len(data) == 3:
             key = data[1]
             value = data[2]
-            item = self.utils._set_value(value)
+            item = self.utils.set_value(value)
             item["expire"] = False
             self.database[key] = item
 
         else:
             raise ValueError()
+
+    def xadd(self, data):
+        key = data[1]
+        id = data[2]
+        data = [(data[i], data[i+1]) for i in range(3, len(data), 2)]
+        print(data)
+        value = self.utils.set_stream_value(id, data)
+        self.database[key] = value
+        return self.utils.bulk_string(id)
 
 class RedisExecution:
     def __init__(self, conn, database):
@@ -188,8 +246,8 @@ class RedisExecution:
         elif data[0] == "LRANGE":
             if len(data) != 4:
                 raise ValueError()
-            if (not self.utils.__is_digit(data[2])
-                or not self.utils.__is_digit(data[3])):
+            if (not self.utils.is_digit(data[2])
+                or not self.utils.is_digit(data[3])):
                 raise ValueError("here")
 
             value = self.commands.lrange(data[1],
@@ -216,44 +274,12 @@ class RedisExecution:
             value = self.commands.key_type(data[1])
             self.conn.sendall(value)
 
+        elif data[0] == "XADD":
+            value = self.commands.xadd(data)
+            self.conn.sendall(value)
+
         elif data[0] == "PING":
             self.conn.sendall(b"+PONG\r\n")
-
-class RedisParser:
-    def __init__(self):
-        ...
-
-    def _read_line(self, data: bytes, pos: int):
-        end = data.index(b"\r\n", pos)
-        return int(data[pos:end]), end + 2
-
-    def parse_bulk_string(self, data: bytes, pos: int):
-        if data[pos:pos+1] != b"$":
-            raise ValueError("Expected bulk string")
-
-        content_len, pos = self._read_line(data, pos + 1)
-        if content_len == -1:
-            return None, pos
-        if content_len < -1:
-            raise ValueError("Invalid bulk string length")
-        
-        end = pos + content_len
-
-        if data[end: end+2] != b'\r\n':
-            raise ValueError("Missing CRLF after bulk string")
-
-        return data[pos:end].decode(), end + 2
-
-    def parse_array(self, data: bytes):
-        if data[:1] != b"*":
-            raise ValueError("Expected array")
-
-        count, pos = self._read_line(data, 1)
-        result = []
-        for _ in range(count):
-            content, pos = self.parse_bulk_string(data, pos)
-            result.append(content)
-        return result
 
 class Server:
     def __init__(self, host, port):
@@ -277,7 +303,7 @@ class Server:
         with socket.create_server((self.host, self.port),
                                   reuse_port=True) as server:
             while True:
-                conn, address = server.accept()
+                conn, _ = server.accept()
                 threading.Thread(target=self._response, args=(conn,)).start()
 
 
