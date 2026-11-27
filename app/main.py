@@ -14,6 +14,16 @@ class RedisCommands:
         except ValueError:
             return False
 
+    def _set_value(self, value):
+        if isinstance(value, str | int):
+            v_type = "string"
+        else:
+            v_type = "test"
+        return {
+                "type": v_type,
+                "value": value
+                }
+
     def bulk_string(self, content: str):
         return (
                 b"$"
@@ -28,7 +38,9 @@ class RedisCommands:
     def rpush(self, key, values):
         if key not in self.database:
             self.database[key] = []
-        self.database[key].extend(values)
+        for item in values:
+            value = self._set_value(item)
+            self.database[key].append(value)
         key_len = len(self.database[key])
         return (b":" + str(key_len).encode() + b"\r\n")
     
@@ -37,6 +49,7 @@ class RedisCommands:
             self.database[key] = []
 
         for value in values:
+            value = self._set_value(value)
             self.database[key].insert(0, value)
 
         key_len = len(self.database[key])
@@ -105,7 +118,7 @@ class RedisCommands:
     def key_type(self, key):
         if key not in self.database:
             return b"+none\r\n"
-        if isinstance(key, str):
+        if self.database[key]["type"] == "string":
             return b"+string\r\n"
 
     def retrieve(self, key):
@@ -126,19 +139,17 @@ class RedisCommands:
             expire_time = int(data[4])
             if expire_flag == "PX":
                 expire_time /= 1000
-            self.database[key] = {
-                    "value": value,
-                    "expire": True,
-                    "expire_time": time.time() + expire_time
-                    }
+            item = self._set_value(value)
+            item["expire"] = True
+            item["expire_time"] = time.time() + expire_time
+            self.database[key] = item
 
         elif len(data) == 3:
             key = data[1]
             value = data[2]
-            self.database[key] = {
-                    "value": value,
-                    "expire": False
-                    }
+            item = self._set_value(value)
+            item["expire"] = False
+            self.database[key] = item
 
         else:
             raise ValueError()
