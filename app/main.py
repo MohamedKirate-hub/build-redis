@@ -25,13 +25,12 @@ class RedisUtils:
 
     def set_stream_value(self, data, id=None):
         value = {
-            "id": id,
-            "fields": {}
-        }
+                    id: {"fields": {}}
+                }
 
         for item in data:
             key, val = item
-            value["fields"][key] = val
+            value[id]["fields"][key] = val
         return value
 
     def bulk_string(self, content: str):
@@ -96,13 +95,28 @@ class RedisCommands:
         self.conn = conn
         self.utils = RedisUtils(self.database)
     
-    def entry_id_validator(self, key, value: str):
-        if value == "0-0":
+    def entry_id_generator(self, key, value: str):
+        if value == "*":
+            pass
+        else:
+            mils, seq = value.split("-")
+            if mils == "*":
+                pass
+            elif seq == "*":
+                if key in self.database:
+                    latest_id = list(self.database[key]["value"][0].keys())[0]
+                    print(latest_id)
+                    return (latest_id[0], latest_id[1] + 1)
+                else:
+                    mils = value.split('-', 1)[0]
+                    return int(mils), 1
+
+    def entry_id_validator(self, key, value: tuple):
+        if value == (0, 0):
             return "-ERR The ID specified in XADD must be greater than 0-0"
         if key in self.database and self.database[key]:
-            new_mls, new_seq = self.utils.convert_entry_id(value)
-            old_value = self.database[key]["value"][0]["id"]
-            old_mls, old_seq = self.utils.convert_entry_id(old_value)
+            new_mls, new_seq = value
+            old_mls, old_seq = self.database[key]["value"][0]["id"]
             if old_mls > new_mls:
                 return (
                     "-ERR The ID specified in XADD is equal or smaller "
@@ -186,7 +200,7 @@ class RedisCommands:
                     res += self.lpop(key)
                     return res
  
-            elif key in self.database and  len(self.database[key]) == 1:
+            elif key in self.database and len(self.database[key]) == 1:
                 res += self.utils.bulk_string(key)
                 res += self.lpop(key)
                 return res
@@ -241,17 +255,29 @@ class RedisCommands:
         key = data[1]
         id = data[2]
         data = [(data[i], data[i+1]) for i in range(3, len(data), 2)]
-        value = self.utils.set_stream_value(data, id)
-        message = self.entry_id_validator(key, id)
-        if message is None:
+        if "*" in id:
+            id = self.entry_id_generator(key, id)
+            value = self.utils.set_stream_value(data, id)
             if key not in self.database:
                 self.database[key] = {
                         "type": "stream",
                         "value": []}
             self.database[key]["value"].insert(0, value)
-            return self.utils.bulk_string(id)
+            return self.utils.bulk_string('-'.join(map(str, id)))
+
         else:
-            return str(message).encode() + b"\r\n"
+            id = self.utils.convert_entry_id(id)
+            message = self.entry_id_validator(key, id)
+            value = self.utils.set_stream_value(data, id)
+            if message is None:
+                if key not in self.database:
+                    self.database[key] = {
+                            "type": "stream",
+                            "value": []}
+                self.database[key]["value"].insert(0, value)
+                return self.utils.bulk_string('-'.join(map(str, id)))
+            else:
+                return str(message).encode() + b"\r\n"
 
 class RedisExecution:
     def __init__(self, conn, database):
