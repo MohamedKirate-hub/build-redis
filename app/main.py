@@ -25,7 +25,6 @@ class RedisUtils:
 
     def set_stream_value(self, data, id=None):
         value = {
-            "type": "stream",
             "id": id,
             "fields": {}
         }
@@ -45,6 +44,7 @@ class RedisUtils:
 
     def convert_entry_id(self, value):
         if '-' not in value:
+            print(value)
             raise ValueError()
 
         try:
@@ -97,17 +97,23 @@ class RedisCommands:
         self.utils = RedisUtils(self.database)
     
     def entry_id_validator(self, key, value: str):
-        error_message = "-ERR The ID specified in XADD is equal or smaller than the "
-        error_message += "target stream top item"
+        if value == "0-0":
+            return "-ERR The ID specified in XADD must be greater than 0-0"
         if key in self.database and self.database[key]:
             new_mls, new_seq = self.utils.convert_entry_id(value)
-            old_value = self.database[key][0]
+            old_value = self.database[key]["value"][0]["id"]
             old_mls, old_seq = self.utils.convert_entry_id(old_value)
             if old_mls > new_mls:
-                return error_message
+                return (
+                    "-ERR The ID specified in XADD is equal or smaller "
+                    "than the target stream top item"
+                )
 
-            elif old_ms == new_ms and old_seq > new_seq:
-                return error_message
+            elif old_mls == new_mls and old_seq >= new_seq:
+                return (
+                    "-ERR The ID specified in XADD is equal or smaller "
+                    "than the target stream top item"
+                    )
         return None
 
     def rpush(self, key, values):
@@ -193,6 +199,7 @@ class RedisCommands:
     def key_type(self, key):
         if key not in self.database:
             return b"+none\r\n"
+        print(self.database[key])
         if self.database[key]["type"]:
             data_type = self.database[key]["type"]
             return b"+" + data_type.encode() + b"\r\n"
@@ -237,7 +244,11 @@ class RedisCommands:
         value = self.utils.set_stream_value(data, id)
         message = self.entry_id_validator(key, id)
         if message is None:
-            self.lpush(key, [value])
+            if key not in self.database:
+                self.database[key] = {
+                        "type": "stream",
+                        "value": []}
+            self.database[key]["value"].insert(0, value)
             return self.utils.bulk_string(id)
         else:
             return str(message).encode() + b"\r\n"
