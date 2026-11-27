@@ -2,10 +2,9 @@ import socket
 import threading
 import time
 
-class RedisCommands:
-    def __init__(self, conn, database: dict):
+class RedisUtils:
+    def __init__(self, database: dict):
         self.database = database
-        self.conn = conn
 
     def __is_digit(self, s: bytes):
         try:
@@ -32,14 +31,17 @@ class RedisCommands:
                 + content.encode()
                 + b"\r\n")
 
-    def get_database(self):
-        return self.database
+class RedisCommands:
+    def __init__(self, conn, database: dict):
+        self.database = database
+        self.conn = conn
+        self.utils = RedisUtils(self.database)
     
     def rpush(self, key, values):
         if key not in self.database:
             self.database[key] = []
         for item in values:
-            value = self._set_value(item)
+            value = self.utils._set_value(item)
             self.database[key].append(value)
         key_len = len(self.database[key])
         return (b":" + str(key_len).encode() + b"\r\n")
@@ -49,7 +51,7 @@ class RedisCommands:
             self.database[key] = []
 
         for value in values:
-            value = self._set_value(value)
+            value = self.utils._set_value(value)
             self.database[key].insert(0, value)
 
         key_len = len(self.database[key])
@@ -64,7 +66,7 @@ class RedisCommands:
             end += 1
         response = b"*" + str(len(self.database[key][start:end])).encode() + b"\r\n"
         for item in self.database[key][start:end]:
-            response += self.bulk_string(str(item))
+            response += self.utils.bulk_string(str(item))
         return response
 
     def llen(self, key):
@@ -77,7 +79,7 @@ class RedisCommands:
             return b"$-1\r\n"
         
         value = self.database[key].pop(0)
-        return self.bulk_string(value)
+        return self.utils.bulk_string(value)
 
     def lpop_mul(self, key, count: int):
         if key not in self.database or len(self.database[key]) == 0:
@@ -85,7 +87,7 @@ class RedisCommands:
         res = b"*" + str(count).encode() + b"\r\n"
         for _ in range(count):
             value = self.database[key].pop(0)
-            res += self.bulk_string(value)
+            res += self.utils.bulk_string(value)
         return res
 
     def blpop(self, key, timout: int):
@@ -101,12 +103,12 @@ class RedisCommands:
                     continue
 
                 elif len(self.database[key]) > 0:
-                    res += self.bulk_string(key)
+                    res += self.utils.bulk_string(key)
                     res += self.lpop(key)
                     return res
  
             elif key in self.database and  len(self.database[key]) == 1:
-                res += self.bulk_string(key)
+                res += self.utils.bulk_string(key)
                 res += self.lpop(key)
                 return res
 
@@ -139,7 +141,7 @@ class RedisCommands:
             expire_time = int(data[4])
             if expire_flag == "PX":
                 expire_time /= 1000
-            item = self._set_value(value)
+            item = self.utils._set_value(value)
             item["expire"] = True
             item["expire_time"] = time.time() + expire_time
             self.database[key] = item
@@ -147,16 +149,21 @@ class RedisCommands:
         elif len(data) == 3:
             key = data[1]
             value = data[2]
-            item = self._set_value(value)
+            item = self.utils._set_value(value)
             item["expire"] = False
             self.database[key] = item
 
         else:
             raise ValueError()
 
+class RedisExecution:
+    def __init__(self, conn, database):
+        self.commands = RedisCommands(conn=conn, database=database)
+        self.utils = self.commands.utils
+
     def exec_command(self, data: list):
         if data[0] == "ECHO":
-            self.conn.sendall(self.bulk_string(data[1]))
+            self.conn.sendall(self.utils.bulk_string(data[1]))
 
         elif data[0] == "SET":
             self.insert(data)
@@ -164,48 +171,49 @@ class RedisCommands:
 
         elif data[0] == "GET":
             key = data[1]
-            value = self.retrieve(key)
+            value = self.commands.retrieve(key)
             if value is None:
                 self.conn.sendall(b"$-1\r\n")
             else:
-                self.conn.sendall(self.bulk_string(value))
+                self.conn.sendall(self.utils.bulk_string(value))
 
         elif data[0] == "RPUSH":
-            value = self.rpush(data[1], data[2:])
+            value = self.commands.rpush(data[1], data[2:])
             self.conn.sendall(value)
         
         elif data[0] == "LPUSH":
-            value = self.lpush(data[1], data[2:])
+            value = self.commands.lpush(data[1], data[2:])
             self.conn.sendall(value)
 
         elif data[0] == "LRANGE":
             if len(data) != 4:
                 raise ValueError()
-            if not self.__is_digit(data[2]) or not self.__is_digit(data[3]):
+            if (not self.utils.__is_digit(data[2])
+                or not self.utils.__is_digit(data[3])):
                 raise ValueError("here")
 
-            value = self.lrange(data[1],
+            value = self.commands.lrange(data[1],
                                 int(data[2]),
                                 int(data[3]))
             self.conn.sendall(value)
 
         elif data[0] == "LLEN":
-            value = self.llen(data[1])
+            value = self.commands.llen(data[1])
             self.conn.sendall(value)
 
         elif data[0] == "LPOP":
             if len(data) == 3:
-                value = self.lpop_mul(data[1], int(data[2]))
+                value = self.commands.lpop_mul(data[1], int(data[2]))
             else:
-                value = self.lpop(data[1])
+                value = self.commands.lpop(data[1])
             self.conn.sendall(value)
 
         elif data[0] == "BLPOP":
-            value = self.blpop(data[1], float(data[2]))
+            value = self.commands.blpop(data[1], float(data[2]))
             self.conn.sendall(value)
 
         elif data[0] == "TYPE":
-            value = self.key_type(data[1])
+            value = self.commands.key_type(data[1])
             self.conn.sendall(value)
 
         elif data[0] == "PING":
@@ -255,7 +263,7 @@ class Server:
         self.database = {}
     
     def _response(self, conn):
-        redis_exec = RedisCommands(conn, self.database)
+        redis_exec = RedisExecution(conn, self.database)
         while True:
             data = conn.recv(1024)
             if not data:
@@ -270,7 +278,6 @@ class Server:
                                   reuse_port=True) as server:
             while True:
                 conn, address = server.accept()
-                print(address)
                 threading.Thread(target=self._response, args=(conn,)).start()
 
 
