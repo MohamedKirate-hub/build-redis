@@ -100,23 +100,26 @@ class RedisCommands:
             pass
         else:
             mils, seq = value.split("-")
-            if mils == "*":
+            if mils == "*" and seq != "*":
                 pass
-            elif seq == "*":
-                if key in self.database:
-                    latest_id = list(self.database[key]["value"][0].keys())[0]
-                    print(latest_id)
-                    return (latest_id[0], latest_id[1] + 1)
-                else:
-                    mils = value.split('-', 1)[0]
-                    return int(mils), 1
+            elif seq == "*" and mils != "*":
+                mils_num = int(mils)
+                if (key in self.database):
+                    ids = list(self.database[key]["value"][0].keys())
+                    for id in ids:
+                        if mils_num == id[0]:
+                            return mils_num, id[1] + 1
+                if mils_num == 0:
+                    return mils_num, 1
+                return mils_num, 0
 
     def entry_id_validator(self, key, value: tuple):
         if value == (0, 0):
             return "-ERR The ID specified in XADD must be greater than 0-0"
         if key in self.database and self.database[key]:
             new_mls, new_seq = value
-            old_mls, old_seq = self.database[key]["value"][0]["id"]
+            print(self.database)
+            old_mls, old_seq = list(self.database[key]["value"][0].keys())[0]
             if old_mls > new_mls:
                 return (
                     "-ERR The ID specified in XADD is equal or smaller "
