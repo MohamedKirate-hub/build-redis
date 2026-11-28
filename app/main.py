@@ -96,7 +96,15 @@ class RedisCommands:
     
     def entry_id_generator(self, key, value: str):
         if value == "*":
-            pass
+            mils = int(time.time() * 1000)
+            seq = 0
+            if key in self.database:
+                ids = [list(id.keys())[0] for id in self.database[key]["value"]]
+                last_mils, last_seq = ids[0]
+                if last_mils >= mils:
+                    return last_mils, last_seq + 1
+            return mils, seq
+
         mils, seq = value.split('-')
         if mils == "*":
             mils = int(time.time() * 1000)
