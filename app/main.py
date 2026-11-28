@@ -118,7 +118,6 @@ class RedisCommands:
             return "-ERR The ID specified in XADD must be greater than 0-0"
         if key in self.database and self.database[key]:
             new_mls, new_seq = value
-            print(self.database)
             old_mls, old_seq = list(self.database[key]["value"][0].keys())[0]
             if old_mls > new_mls:
                 return (
