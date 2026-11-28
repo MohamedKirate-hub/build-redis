@@ -43,7 +43,6 @@ class RedisUtils:
 
     def convert_entry_id(self, value):
         if '-' not in value:
-            print(value)
             raise ValueError()
 
         try:
@@ -98,20 +97,22 @@ class RedisCommands:
     def entry_id_generator(self, key, value: str):
         if value == "*":
             pass
+        mils, seq = value.split('-')
+        if mils == "*":
+            mils = int(time.time() * 1000)
+        mils =int(mils)
+        if seq == "*":
+            seq = 0
+            if key in self.database:
+                ids = [list(id.keys())[0] for id in self.database[key]["value"]]
+                last_mils, last_seq = ids[0]
+                if mils == last_mils:
+                    return mils, last_seq + 1
+            if mils == 0 and seq == 0:
+                seq = 1
         else:
-            mils, seq = value.split("-")
-            if mils == "*" and seq != "*":
-                pass
-            elif seq == "*" and mils != "*":
-                mils_num = int(mils)
-                if (key in self.database):
-                    ids = list(self.database[key]["value"][0].keys())
-                    for id in ids:
-                        if mils_num == id[0]:
-                            return mils_num, id[1] + 1
-                if mils_num == 0:
-                    return mils_num, 1
-                return mils_num, 0
+            seq = int(seq)
+        return mils, seq 
 
     def entry_id_validator(self, key, value: tuple):
         if value == (0, 0):
@@ -215,7 +216,6 @@ class RedisCommands:
     def key_type(self, key):
         if key not in self.database:
             return b"+none\r\n"
-        print(self.database[key])
         if self.database[key]["type"]:
             data_type = self.database[key]["type"]
             return b"+" + data_type.encode() + b"\r\n"
