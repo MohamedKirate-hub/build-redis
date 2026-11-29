@@ -52,6 +52,17 @@ class RedisUtils:
         except ValueError:
             raise ValueError()
 
+    def xrange_bulk_string(self, data: list):
+        #[['0-2', ['raspberry', 'apple']]]
+        response = b"*" + str(len(data)).encode() + b"\r\n"
+        for item in data:
+            print(item)
+            response += self.bulk_string(item[0])
+            response += (b"*" + str(len(item[1])).encode() + b"\r\n")
+            for val in item[1]:
+                response += self.bulk_string(val)
+        return response
+
 class RedisParser:
     def __init__(self):
         ...
@@ -298,18 +309,20 @@ class RedisCommands:
         if key not in self.database:
             pass
 
-        # ids = [list(id.keys())[0] for id in self.database[key]["value"]]
         res = []
         counter = 0
-        for item in self.database[key]["value"]:
+        for item in self.database[key]["value"][::-1]:
             id = list(item.keys())[0]
             if id[0] in range(start_mils, end_mils+1) and id[1] in range(start_seq, end_seq+1):
                 counter += 1
-                res.append([
-                    "-".join(list(map(str, id))),
-                    list(item.items())
+                res.extend([
+                    ["-".join(list(map(str, k))), [v_key, v_val]]
+                    for k,  v in item.items()
+                    for v_key, v_val in v["fields"].items()
                 ])
-                print(res)
+        print(res)
+        value = self.utils.xrange_bulk_string(res)
+        return value
 
 
 class RedisExecution:
@@ -379,7 +392,8 @@ class RedisExecution:
             self.conn.sendall(value)
 
         elif data[0] == "XRANGE":
-            self.commands.xrange(data)
+            value = self.commands.xrange(data)
+            self.conn.sendall(value)
 
         elif data[0] == "PING":
             self.conn.sendall(b"+PONG\r\n")
