@@ -304,7 +304,18 @@ class RedisCommands:
         if len(data) != 4:
             pass
         key = data[1]
-        start_mils, start_seq = list(map(int, data[2].split('-')))
+        ids = [
+            id
+            for item in self.database[key]["value"]
+            for id in item]
+
+        if self.utils.is_digit(data[2]):
+            start_mils, start_seq = int(data[2]), 0
+        elif data[2] == '-':
+            start_mils, start_seq = min(ids)
+        else:
+            start_mils, start_seq = list(map(int, data[2].split('-')))
+
         end_mils, end_seq = list(map(int, data[3].split('-')))
         if key not in self.database:
             pass
