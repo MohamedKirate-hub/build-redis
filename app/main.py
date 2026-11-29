@@ -300,10 +300,16 @@ class RedisCommands:
 
         # ids = [list(id.keys())[0] for id in self.database[key]["value"]]
         res = []
-        for id in self.database[key]["value"]:
-            id = list(id.keys())[0]
-            print(id)
-            # if id[0] in range(start_mils, end_mils+1) and id[1] in range(start_seq, end_seq+1):
+        counter = 0
+        for item in self.database[key]["value"]:
+            id = list(item.keys())[0]
+            if id[0] in range(start_mils, end_mils+1) and id[1] in range(start_seq, end_seq+1):
+                counter += 1
+                res.append([
+                    "-".join(list(map(str, id))),
+                    list(item.items())
+                ])
+                print(res)
 
 
 class RedisExecution:
