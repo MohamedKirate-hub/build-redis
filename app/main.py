@@ -316,7 +316,14 @@ class RedisCommands:
         else:
             start_mils, start_seq = list(map(int, data[2].split('-')))
 
-        end_mils, end_seq = list(map(int, data[3].split('-')))
+        if self.utils.is_digit(data[3]):
+                end_mils, end_seq = int(data[3]), 0
+        elif data[3] == '+':
+            end_mils, end_seq = max(ids)
+        else:
+            end_mils, end_seq = list(map(int, data[3].split('-')))
+
+        
         if key not in self.database:
             pass
 
