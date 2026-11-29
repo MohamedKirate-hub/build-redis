@@ -120,7 +120,7 @@ class RedisCommands:
                 seq = 1
         else:
             seq = int(seq)
-        return mils, seq 
+        return mils, seq
 
     def entry_id_validator(self, key, value: tuple):
         if value == (0, 0):
@@ -289,6 +289,23 @@ class RedisCommands:
             else:
                 return str(message).encode() + b"\r\n"
 
+    def xrange(self, data):
+        if len(data) != 4:
+            pass
+        key = data[1]
+        start_mils, start_seq = list(map(int, data[2].split('-')))
+        end_mils, end_seq = list(map(int, data[3].split('-')))
+        if key not in self.database:
+            pass
+
+        # ids = [list(id.keys())[0] for id in self.database[key]["value"]]
+        res = []
+        for id in self.database[key]["value"]:
+            id = list(id.keys())[0]
+            print(id)
+            # if id[0] in range(start_mils, end_mils+1) and id[1] in range(start_seq, end_seq+1):
+
+
 class RedisExecution:
     def __init__(self, conn, database):
         self.conn = conn
@@ -354,6 +371,9 @@ class RedisExecution:
         elif data[0] == "XADD":
             value = self.commands.xadd(data)
             self.conn.sendall(value)
+
+        elif data[0] == "XRANGE":
+            self.commands.xrange(data)
 
         elif data[0] == "PING":
             self.conn.sendall(b"+PONG\r\n")
