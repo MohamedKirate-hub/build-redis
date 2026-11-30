@@ -13,6 +13,14 @@ class RedisUtils:
         except ValueError:
             return False
 
+    def xread_encoder(self, data) -> bytes:
+        response = b"*" + str(len(data)).encode() + b"\r\n"
+        for item in data:
+            response += (b"*" + str(len(item)).encode() + b"\r\n")
+            response += self.bulk_string(item[0])
+            response += self.xrange_bulk_string(item[1])
+        return response
+
     def set_value(self, value):
         if isinstance(value, str | int):
             v_type = "string"
@@ -305,6 +313,7 @@ class RedisCommands:
             if key not in self.database:
                 self.database[key] = {
                         "type": "stream",
+                        "condition": threading.Condition(),
                         "value": []}
             self.database[key]["value"].insert(0, value)
             return self.utils.bulk_string('-'.join(map(str, id)))
@@ -319,6 +328,7 @@ class RedisCommands:
                             "type": "stream",
                             "value": []}
                 self.database[key]["value"].insert(0, value)
+                self.database[key]["condition"].notify_all()
                 return self.utils.bulk_string('-'.join(map(str, id)))
             else:
                 return str(message).encode() + b"\r\n"
@@ -379,7 +389,9 @@ class RedisCommands:
         data = []
         while blocked:
             available = False
-            if timeout == 0:
+            if "$" in ids:
+                
+            elif timeout == 0:
                 for key, id in zip(keys, ids):
                     entities = self.utils.get_entities(self.database, key, id)
 
@@ -409,12 +421,7 @@ class RedisCommands:
             if len(res) > 1:
                 data.append(res)
 
-        response = b"*" + str(len(data)).encode() + b"\r\n"
-        for item in data:
-            response += (b"*" + str(len(item)).encode() + b"\r\n")
-            response += self.utils.bulk_string(item[0])
-            response += self.utils.xrange_bulk_string(item[1])
-        return response
+        return self.utils.xread_encoder(data)
 
 class RedisExecution:
     def __init__(self, conn, database):
