@@ -41,6 +41,29 @@ class RedisUtils:
                 + content.encode()
                 + b"\r\n")
 
+    def get_entities(self, database, key, latest_id):
+        res = []
+        if key not in database:
+            return res
+
+        res.append(key)
+        items = database[key]["value"][::-1]
+
+        if not items:
+            return []
+
+        id = self.convert_entry_id(latest_id)
+
+        for item in items:
+            item_id = list(item.keys())[0]
+            if (item_id > id):
+                res.append(
+                        [
+                            ["-".join(map(str, item_id)), [k, v]]
+                            for k, v in item[item_id]["fields"].items()
+                        ])
+        return res
+
     def convert_entry_id(self, value):
         if '-' not in value:
             raise ValueError()
@@ -340,35 +363,37 @@ class RedisCommands:
         return value
 
     def xread(self, data):
-        data_type = data[1]
-        parts = data[2:]
-        mid = len(parts[1:]) // 2
-        ids = parts[mid+1:]
-        keys = parts[:mid+1]
+        blocked = False
+
+        if "block" in data:
+            blocked = True
+            timeout = time.time() + int(data[2]) / 1000
+
+        type_index = data.index("streams")
+        parts = data[type_index+1:]
+        mid = len(parts) // 2
+        ids = parts[mid:]
+        keys = parts[:mid]
 
         data = []
+        while blocked:
+            available = False
+            if time.time() >= timeout:
+                return b"*-1\r\n"
+
+            for key, id in zip(keys, ids):
+                entities = self.utils.get_entities(self.database, key, id)
+
+                if len(entities) > 1:
+                    available = True
+                    break
+            if available:
+                break
+
         for key, id in zip(keys, ids):
-            if key not in self.database:
-                pass
-
-            res = [key]
-            items = self.database[key]["value"][::-1]
-            key_ids = [id
-                       for item in items
-                       for id in item]
-            id = self.utils.convert_entry_id(id)
-            latest_mils, latest_seq = max(key_ids)
-
-            for item in items:
-                item_id = list(item.keys())[0]
-                if (item_id[0] in range(id[0], latest_mils+1)
-                    and item_id[1] in range(id[1], latest_seq+1)):
-                    res.append(
-                            [
-                                ["-".join(map(str, item_id)), [k, v]]
-                                for k, v in item[item_id]["fields"].items()
-                            ])
-            data.append(res)
+            res = self.utils.get_entities(self.database, key, id)
+            if len(res) > 1:
+                data.append(res)
 
         response = b"*" + str(len(data)).encode() + b"\r\n"
         for item in data:
@@ -376,7 +401,6 @@ class RedisCommands:
             response += self.utils.bulk_string(item[0])
             response += self.utils.xrange_bulk_string(item[1])
         return response
-
 
 class RedisExecution:
     def __init__(self, conn, database):
