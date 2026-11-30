@@ -367,7 +367,8 @@ class RedisCommands:
 
         if "block" in data:
             blocked = True
-            timeout = time.time() + int(data[2]) / 1000
+            timeout = int(data[2])
+            t_timeout = time.time() + timeout / 1000
 
         type_index = data.index("streams")
         parts = data[type_index+1:]
@@ -378,17 +379,30 @@ class RedisCommands:
         data = []
         while blocked:
             available = False
-            if time.time() >= timeout:
-                return b"*-1\r\n"
+            if timeout == 0:
+                for key, id in zip(keys, ids):
+                    entities = self.utils.get_entities(self.database, key, id)
 
-            for key, id in zip(keys, ids):
-                entities = self.utils.get_entities(self.database, key, id)
+                    if len(entities) > 1:
+                        available = True
+                        break
 
-                if len(entities) > 1:
-                    available = True
+                if available:
                     break
-            if available:
-                break
+            else:
+                if time.time() >= t_timeout:
+                    return b"*-1\r\n"
+
+                for key, id in zip(keys, ids):
+                    entities = self.utils.get_entities(self.database, key, id)
+
+                    if len(entities) > 1:
+                        available = True
+                        break
+
+                if available:
+                    break
+            time.sleep(0.01)
 
         for key, id in zip(keys, ids):
             res = self.utils.get_entities(self.database, key, id)
