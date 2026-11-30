@@ -339,6 +339,34 @@ class RedisCommands:
         value = self.utils.xrange_bulk_string(res)
         return value
 
+    def xread(self, data):
+        if len(data) != 3:
+            pass
+        data_type = data[1]
+        key = data[2]
+        id = self.utils.convert_entry_id(data[3])
+        if key not in self.database:
+            pass
+
+        res = [key]
+        if data_type.lower() == "streams":
+            item = self.database[key]
+            if item["type"] == "stream":
+                res.append([
+                    ["-".join(map(str, k)), [v_key, v_val]]
+                    for piece in item["value"]
+                    for k, v in piece.items()
+                    for v_key, v_val in v["fields"].items()
+                ]
+                )
+
+        response = b"*" + str(len(res)).encode() + b"\r\n"
+        if res:
+            response += self.utils.bulk_string(res[0])
+            response += self.utils.xrange_bulk_string(res[1:][0])
+        return response
+            
+
 
 class RedisExecution:
     def __init__(self, conn, database):
@@ -408,6 +436,10 @@ class RedisExecution:
 
         elif data[0] == "XRANGE":
             value = self.commands.xrange(data)
+            self.conn.sendall(value)
+
+        elif data[0] == "XREAD":
+            value = self.commands.xread(data)
             self.conn.sendall(value)
 
         elif data[0] == "PING":
