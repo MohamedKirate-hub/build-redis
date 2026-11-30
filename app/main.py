@@ -417,6 +417,7 @@ class RedisCommands:
                                     "type": "stream",
                                     "condition": threading.Condition(),
                                     "value": []}
+
                         if self.database[stream_key].get("value"):
                             latest_id[stream_key] = next(
                                     iter(self.database[stream_key]["value"][0])
@@ -425,8 +426,8 @@ class RedisCommands:
                             latest_id[stream_key] = (0, 0)
 
                 with self.database[stream_key]["condition"]:
-                    timeout /= 1000
-                    self.database[stream_key]["condition"].wait(timeout=timeout)
+                    wait_timeout = None if timeout == 0 else timeout / 1000
+                    self.database[stream_key]["condition"].wait(timeout=wait_timeout)
 
                 if len(latest_id) == 0:
                     return b"*-1\r\n"
@@ -435,9 +436,14 @@ class RedisCommands:
                     for entry in self.database[stream_key]["value"]:
                         key_id, value = next(iter(entry.items()))
                         if key_id > latest_id[stream_key]:
-                            res.append([key_id, value['fields']])
+                            res.append([
+                                    ["-".join(map(str, key_id)), [k, v]]
+                                    for k, v in value['fields'].items()
+                                     ])
                     if len(res) > 1:
                         data.append(res)
+                if len(data) == 0:
+                    return b"*-1\r\n"
                 return self.utils.xread_encoder(data)
 
             elif timeout == 0:
