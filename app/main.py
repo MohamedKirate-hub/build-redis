@@ -340,32 +340,42 @@ class RedisCommands:
         return value
 
     def xread(self, data):
-        if len(data) != 3:
-            pass
         data_type = data[1]
-        key = data[2]
-        id = self.utils.convert_entry_id(data[3])
-        if key not in self.database:
-            pass
+        parts = data[2:]
+        mid = len(parts[1:]) // 2
+        ids = parts[mid+1:]
+        keys = parts[:mid+1]
 
-        res = [key]
-        if data_type.lower() == "streams":
-            item = self.database[key]
-            if item["type"] == "stream":
-                res.append([
-                    ["-".join(map(str, k)), [v_key, v_val]]
-                    for piece in item["value"]
-                    for k, v in piece.items()
-                    for v_key, v_val in v["fields"].items()
-                ]
-                )
+        data = []
+        for key, id in zip(keys, ids):
+            if key not in self.database:
+                pass
 
-        response = b"*" + str(len(res)).encode() + b"\r\n"
-        if res:
-            response += self.utils.bulk_string(res[0])
-            response += self.utils.xrange_bulk_string(res[1:][0])
+            res = [key]
+            items = self.database[key]["value"][::-1]
+            key_ids = [id
+                       for item in items
+                       for id in item]
+            id = self.utils.convert_entry_id(id)
+            latest_mils, latest_seq = max(key_ids)
+
+            for item in items:
+                item_id = list(item.keys())[0]
+                if (item_id[0] in range(id[0], latest_mils+1)
+                    and item_id[1] in range(id[1], latest_seq+1)):
+                    res.append(
+                            [
+                                ["-".join(map(str, item_id)), [k, v]]
+                                for k, v in item[item_id]["fields"].items()
+                            ])
+            data.append(res)
+
+        response = b"*" + str(len(data)).encode() + b"\r\n"
+        for item in data:
+            response += (b"*" + str(len(item)).encode() + b"\r\n")
+            response += self.utils.bulk_string(item[0])
+            response += self.utils.xrange_bulk_string(item[1])
         return response
-            
 
 
 class RedisExecution:
