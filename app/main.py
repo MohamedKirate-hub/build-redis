@@ -134,6 +134,7 @@ class RedisCommands:
     def __init__(self, conn, database: dict):
         self.database = database
         self.conn = conn
+        self.database_lock = threading.Lock()
         self.utils = RedisUtils(self.database)
     
     def entry_id_generator(self, key, value: str):
@@ -188,17 +189,20 @@ class RedisCommands:
             self.database[key] = []
         for item in values:
             value = self.utils.set_value(item)
-            self.database[key].append(value)
+            with self.database_lock:
+                self.database[key].append(value)
         key_len = len(self.database[key])
         return (b":" + str(key_len).encode() + b"\r\n")
     
     def lpush(self, key, values):
-        if key not in self.database:
-            self.database[key] = []
+        with self.database_lock:
+            if key not in self.database:
+                self.database[key] = []
 
         for value in values:
             value = self.utils.set_value(value)
-            self.database[key].insert(0, value)
+            with self.database_lock:
+                self.database[key].insert(0, value)
 
         key_len = len(self.database[key])
         return (b":" + str(key_len).encode() + b"\r\n")
@@ -223,8 +227,8 @@ class RedisCommands:
     def lpop(self, key):
         if key not in self.database or len(self.database[key]) == 0:
             return b"$-1\r\n"
-        
-        value = self.database[key].pop(0)
+        with self.database_lock:
+            value = self.database[key].pop(0)
         return self.utils.bulk_string(value.get("value"))
 
     def lpop_mul(self, key, count: int):
@@ -232,7 +236,8 @@ class RedisCommands:
             return b"$-1\r\n"
         res = b"*" + str(count).encode() + b"\r\n"
         for _ in range(count):
-            value = self.database[key].pop(0)
+            with self.database_lock:
+                value = self.database[key].pop(0)
             res += self.utils.bulk_string(value.get("value"))
         return res
 
@@ -276,7 +281,8 @@ class RedisCommands:
             return None
         if value.get('expire'):
             if time.time() >= value["expire_time"]:
-                del self.database[key]
+                with self.database_lock:
+                    del self.database[key]
                 return None
         return value.get("value")
 
@@ -291,7 +297,8 @@ class RedisCommands:
             item = self.utils.set_value(value)
             item["expire"] = True
             item["expire_time"] = time.time() + expire_time
-            self.database[key] = item
+            with self.database_lock:
+                self.database[key] = item
 
         elif len(data) == 3:
             key = data[1]
@@ -310,12 +317,17 @@ class RedisCommands:
         if "*" in id:
             id = self.entry_id_generator(key, id)
             value = self.utils.set_stream_value(data, id)
-            if key not in self.database:
-                self.database[key] = {
-                        "type": "stream",
-                        "condition": threading.Condition(),
-                        "value": []}
-            self.database[key]["value"].insert(0, value)
+            with self.database_lock:
+                if key not in self.database:
+                    self.database[key] = {
+                            "type": "stream",
+                            "condition": threading.Condition(),
+                            "value": []}
+                
+            with self.database[key]["condition"]:
+                self.database[key]["value"].insert(0, value)
+                self.database[key]["condition"].notify_all()
+
             return self.utils.bulk_string('-'.join(map(str, id)))
 
         else:
@@ -323,12 +335,17 @@ class RedisCommands:
             message = self.entry_id_validator(key, id)
             value = self.utils.set_stream_value(data, id)
             if message is None:
-                if key not in self.database:
-                    self.database[key] = {
-                            "type": "stream",
-                            "value": []}
-                self.database[key]["value"].insert(0, value)
-                self.database[key]["condition"].notify_all()
+                with self.database_lock:
+                    if key not in self.database:
+                        self.database[key] = {
+                                "type": "stream",
+                                "condition": threading.Condition(),
+                                "value": []}
+
+                with self.database[key]["condition"]:
+                    self.database[key]["value"].insert(0, value)
+                    self.database[key]["condition"].notify_all()
+
                 return self.utils.bulk_string('-'.join(map(str, id)))
             else:
                 return str(message).encode() + b"\r\n"
@@ -389,8 +406,40 @@ class RedisCommands:
         data = []
         while blocked:
             available = False
+            
             if "$" in ids:
-                
+                latest_id = {}
+                for stream_key in keys:
+                    res = [stream_key]
+                    with self.database_lock:
+                        if stream_key not in self.database:
+                            self.database[stream_key] = {
+                                    "type": "stream",
+                                    "condition": threading.Condition(),
+                                    "value": []}
+                        if self.database[stream_key].get("value"):
+                            latest_id[stream_key] = next(
+                                    iter(self.database[stream_key]["value"][0])
+                                    )
+                        else:
+                            latest_id[stream_key] = (0, 0)
+
+                with self.database[stream_key]["condition"]:
+                    timeout /= 1000
+                    self.database[stream_key]["condition"].wait(timeout=timeout)
+
+                if len(latest_id) == 0:
+                    return b"*-1\r\n"
+                for stream_key in keys:
+                    res = [stream_key]
+                    for entry in self.database[stream_key]["value"]:
+                        key_id, value = next(iter(entry.items()))
+                        if key_id > latest_id[stream_key]:
+                            res.append([key_id, value['fields']])
+                    if len(res) > 1:
+                        data.append(res)
+                return self.utils.xread_encoder(data)
+
             elif timeout == 0:
                 for key, id in zip(keys, ids):
                     entities = self.utils.get_entities(self.database, key, id)
