@@ -571,6 +571,9 @@ class RedisExecution:
         elif data[0] == "XREAD":
             value = self.commands.xread(data)
             self.conn.sendall(value)
+        
+        elif data[0] == "MULTI":
+            self.conn.sendall(b"+OK\r\n")
 
         elif data[0] == "PING":
             self.conn.sendall(b"+PONG\r\n")
