@@ -479,7 +479,17 @@ class RedisCommands:
         return self.utils.xread_encoder(data)
 
     def incr(self, data):
-        pass
+        key = data[1]
+        with self.database_lock:
+            if key not in self.database:
+                self.database[key] = {
+                    "type": "string",
+                    "value": "0"
+                }
+            value = self.database[key]["value"]
+            new_value = str(int(value) + 1)
+            self.database[key]["value"] = new_value
+        return b":" + new_value.encode() + b"\r\n"
 
 class RedisExecution:
     def __init__(self, conn, database):
