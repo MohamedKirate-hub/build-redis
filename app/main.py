@@ -478,6 +478,9 @@ class RedisCommands:
 
         return self.utils.xread_encoder(data)
 
+    def incr(self, data):
+        pass
+
 class RedisExecution:
     def __init__(self, conn, database):
         self.conn = conn
@@ -492,6 +495,10 @@ class RedisExecution:
         elif data[0] == "SET":
             self.commands.insert(data)
             self.conn.sendall(b"+OK\r\n")
+
+        elif data[0] == "INCR":
+            value = self.commands.incr(data)
+            self.conn.sendall(value)
 
         elif data[0] == "GET":
             key = data[1]
