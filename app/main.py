@@ -590,6 +590,17 @@ class RedisExecution:
         elif data[0] == "PING":
             self.conn.sendall(b"+PONG\r\n")
 
+class ServerManager:
+    def __init__(self):
+        ...
+
+class ListManager:
+    ...
+
+class TransactionManager:
+    def __init__(self):
+        ...
+
 class Server:
     def __init__(self, host, port):
         self.port = port
