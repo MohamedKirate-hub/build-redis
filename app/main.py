@@ -618,7 +618,7 @@ class Server:
                                   reuse_port=True) as server:
             while True:
                 conn, address = server.accept()
-                with self.clients:
+                with self.clients_lock:
                     if address not in self.clients:
                         self.clients[address] = {
                                 "in_multi": False,
