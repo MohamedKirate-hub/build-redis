@@ -487,8 +487,11 @@ class RedisCommands:
                     "value": "0"
                 }
             value = self.database[key]["value"]
-            new_value = str(int(value) + 1)
-            self.database[key]["value"] = new_value
+            try:
+                new_value = str(int(value) + 1)
+                self.database[key]["value"] = new_value
+            except ValueError:
+                return b"-ERR value is not an integer or out of range\r\n"
         return b":" + new_value.encode() + b"\r\n"
 
 class RedisExecution:
