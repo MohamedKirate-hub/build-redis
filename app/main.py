@@ -131,11 +131,12 @@ class RedisParser:
         return result
 
 class RedisCommands:
-    def __init__(self, conn, database: dict):
+    def __init__(self, conn, database: dict, client_data: dict):
         self.database = database
         self.conn = conn
         self.database_lock = threading.Lock()
         self.utils = RedisUtils(self.database)
+        self.client_data = client_data
     
     def entry_id_generator(self, key, value: str):
         if value == "*":
@@ -494,11 +495,18 @@ class RedisCommands:
                 return b"-ERR value is not an integer or out of range\r\n"
         return b":" + new_value.encode() + b"\r\n"
 
+    def exec(self):
+        if not self.client_data["in_multi"]:
+            return b"-ERR EXEC without MULTI\r\n"
+
 class RedisExecution:
-    def __init__(self, conn, database):
+    def __init__(self, conn, database,
+                 client_data):
         self.conn = conn
         self.database = database
-        self.commands = RedisCommands(conn=conn, database=database)
+        self.client_data = client_data
+        self.commands = RedisCommands(conn=conn, database=database,
+                                      client_data=client_data)
         self.utils = self.commands.utils
 
     def exec_command(self, data: list):
@@ -575,6 +583,10 @@ class RedisExecution:
         elif data[0] == "MULTI":
             self.conn.sendall(b"+OK\r\n")
 
+        elif data[0] == "EXEC":
+            value = self.commands.exec()
+            self.conn.sendall(value)
+
         elif data[0] == "PING":
             self.conn.sendall(b"+PONG\r\n")
 
@@ -584,9 +596,14 @@ class Server:
         self.host = host
         self.redis_parser = RedisParser()
         self.database = {}
-    
-    def _response(self, conn):
-        redis_exec = RedisExecution(conn, self.database)
+        self.clients_lock = threading.Lock()
+        self.clients = {}
+
+    def _response(self, conn, client_address):
+        with self.clients_lock:
+            client_data = self.clients[client_address]
+        redis_exec = RedisExecution(conn, self.database,
+                                    client_data)
         while True:
             data = conn.recv(1024)
             if not data:
@@ -600,8 +617,14 @@ class Server:
         with socket.create_server((self.host, self.port),
                                   reuse_port=True) as server:
             while True:
-                conn, _ = server.accept()
-                threading.Thread(target=self._response, args=(conn,)).start()
+                conn, address = server.accept()
+                with self.clients:
+                    if address not in self.clients:
+                        self.clients[address] = {
+                                "in_multi": False,
+                                "queue": []
+                                }
+                threading.Thread(target=self._response, args=(conn, address)).start()
 
 
 def main():
