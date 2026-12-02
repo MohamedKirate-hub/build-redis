@@ -44,7 +44,7 @@ class DataBaseManager:
             self.database[key] = {
                 "type": DataTypes.STRING,
                 "expire": True,
-                "time": time.time() + expire_time / 1000,
+                "time": time.time() + expire_time,
                 "value": value
             }
 
