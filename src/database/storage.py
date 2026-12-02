@@ -45,7 +45,7 @@ class DataBaseManager:
             if not self._exist(key):
                 self.database[key] = {
                     "type": DataType.LIST,
-                    "condition":
+                    "condition": threading.Condition(),
                     "value": []
                 }
             if value is not None:
@@ -64,13 +64,22 @@ class DataBaseManager:
         with self.lock:
             if not self._is_exist(key):
                 return None
+
             return self.database[key]["type"]
 
     def get(self, key) -> DataTypes | None:
         with self.lock:
             if not self._is_exist(key):
                 return None
+
             return self.database[key]["value"]
+
+    def get_conditon(self, key) -> None:
+        with self.lock:
+            if not self._exist(key):
+                return None
+
+            return self.database[key].get("conditon", None)
 
     def delete(self, key):
         with self.lock:

@@ -113,7 +113,17 @@ class ListManager(BaseCommandManager):
             return self._lrange(key, start, end)
 
     def _blpop(self, key, timeout):
-        pass
+        self.db.set_list(key, None)
+        timeout = None if timeout == 0 else timeout
+        conditon = self.db_get_condition(key)
+        if not conditon:
+            return b"-Err Should be STREAM TYPE"
+        with condition:
+            condtion.wait(timeout=timeout)
+        data = self.db.get(key)
+        if len(data) == 0:
+            return b"*-1\r\n"
+
 
     def blpop(self):
         pass
