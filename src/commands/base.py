@@ -1,3 +1,5 @@
+from src.utils.utils import RedisUtils
+
 class BaseCommandManager:
     def __init__(self, conn, address, database, clients_db):
         self.conn = conn

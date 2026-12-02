@@ -8,7 +8,7 @@ class ServerManger(BaseCommandManager):
             message = data[1]
             return self.utils.bulk_string(message)
 
-    def ping(self) -> bytes:
+    def ping(self, data) -> bytes:
         if self.is_in_transaction():
             return self.queue_command(data)
         else:

@@ -23,6 +23,16 @@ class StringManager(BaseCommandManager):
             self.db.set_expire(key, value, expire_time)
             return b"+OK\r\n"
 
+    def set(self, data):
+        pass #TODO do it
+
+    def execute(self, command, args):
+        handler = {
+            "GET": self.get,
+            "INCR": self.incr
+        }
+        return handler.get(command)(args)
+
     def get(self, data) -> bytes:
         if self.is_in_transaction():
             self.queue_command(data)

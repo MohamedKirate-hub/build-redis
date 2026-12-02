@@ -11,7 +11,7 @@ class ListManager(BaseCommandManager):
 
     def _lappend_items(self, key, items) -> int:
         piece = self.db.get(key)
-        condition self.db.get_condition(key)
+        condition = self.db.get_condition(key)
         with self.db.lock:
             for item in items:
                 piece["value"].insert(0, item)
@@ -26,7 +26,6 @@ class ListManager(BaseCommandManager):
             values = data[2:]
             self.db.set_list(key, None)
             length = self._rappend_items(key, values)
-            condition.notify_all()
             return b":" + str(length).encode() + b"\r\n"
 
     def lpush(self, data) -> bytes:
@@ -118,12 +117,12 @@ class ListManager(BaseCommandManager):
     def _blpop(self, key, timeout) -> bytes:
         self.db.set_list(key, None)
         timeout = None if timeout == 0 else timeout
-        conditon = self.db.get_condition(key)
-        if not conditon:
+        condition = self.db.get_condition(key)
+        if not condition:
             return b"-ERR invalid condition\r\n"
 
         with condition:
-            state = condtion.wait_for(
+            state = condition.wait_for(
                     lambda: self.db.exist(key) and len(self.db.get(key)) > 0
                     ,timeout=timeout)
         if state is False:
@@ -146,6 +145,6 @@ class ListManager(BaseCommandManager):
             return self.queue_command(data)
         else:
             key = data[1]
-            timemout = int(data[2])
+            timeout = int(data[2])
             return self._blpop(key, timeout)
 
