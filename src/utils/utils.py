@@ -27,16 +27,6 @@ class RedisUtils:
                 "value": value
                 }
 
-    def set_stream_value(self, data, id=None):
-        value = {
-                    id: {"fields": {}}
-                }
-
-        for item in data:
-            key, val = item
-            value[id]["fields"][key] = val
-        return value
-
     def bulk_string(self, content: str):
         return (
                 b"$"
@@ -44,29 +34,6 @@ class RedisUtils:
                 + b"\r\n"
                 + content.encode()
                 + b"\r\n")
-
-    def get_entities(self, database, key, latest_id):
-        res = []
-        if key not in database:
-            return res
-
-        res.append(key)
-        items = database[key]["value"][::-1]
-
-        if not items:
-            return []
-
-        id = self.convert_entry_id(latest_id)
-
-        for item in items:
-            item_id = list(item.keys())[0]
-            if (item_id > id):
-                res.append(
-                        [
-                            ["-".join(map(str, item_id)), [k, v]]
-                            for k, v in item[item_id]["fields"].items()
-                        ])
-        return res
 
     def convert_entry_id(self, value):
         if '-' not in value:

@@ -4,6 +4,7 @@ import json
 import time
 
 class DataTypes(Enum):
+    NONE = "none"
     STRING = "string"
     STREAM = "stream"
     LIST = "list"
@@ -50,6 +51,27 @@ class DataBaseManager:
                 }
             if value is not None:
                 self.database[key]['value'] = value
+    
+    def set_stream(self, key, value=None) -> None:
+        with self.lock:
+            if not self._exist(key)
+                self.database[key] = {
+                        "type": DataTypes.STREAM,
+                        "condition": threading.Condition(),
+                        "value": []
+                        }
+            if value is not None:
+                self.database[key]["value"] = value
+
+    def set_stream_value(self, id,  key_val):
+        with self.lock:
+            value = {
+                    id: {"fields": {}}
+                    }
+            for item in key_val:
+                key, val in item
+                value[id]["fields"][key] = val
+            return value
 
     def set_expire(self, key, value, expire_time) -> bool:
         with self.lock:
@@ -63,7 +85,7 @@ class DataBaseManager:
     def get_type(self, key) -> DataTypes | None:
         with self.lock:
             if not self._is_exist(key):
-                return None
+                return DataTypes.NONE
 
             return self.database[key]["type"]
 

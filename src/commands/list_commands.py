@@ -11,9 +11,11 @@ class ListManager(BaseCommandManager):
 
     def _lappend_items(self, key, items) -> int:
         piece = self.db.get(key)
+        condition self.db.get_condition(key)
         with self.db.lock:
             for item in items:
                 piece["value"].insert(0, item)
+                condition.notify_all()
             return len(piece["value"])
 
     def rpush(self, data) -> bytes:
@@ -24,6 +26,7 @@ class ListManager(BaseCommandManager):
             values = data[2:]
             self.db.set_list(key, None)
             length = self._rappend_items(key, values)
+            condition.notify_all()
             return b":" + str(length).encode() + b"\r\n"
 
     def lpush(self, data) -> bytes:
@@ -112,19 +115,37 @@ class ListManager(BaseCommandManager):
             end = int(data[3])
             return self._lrange(key, start, end)
 
-    def _blpop(self, key, timeout):
+    def _blpop(self, key, timeout) -> bytes:
         self.db.set_list(key, None)
         timeout = None if timeout == 0 else timeout
-        conditon = self.db_get_condition(key)
+        conditon = self.db.get_condition(key)
         if not conditon:
-            return b"-Err Should be STREAM TYPE"
+            return b"-ERR invalid condition\r\n"
+
         with condition:
-            condtion.wait(timeout=timeout)
+            state = condtion.wait_for(
+                    lambda: self.db.exist(key) and len(self.db.get(key)) > 0
+                    ,timeout=timeout)
+        if state is False:
+            return b"*-1\r\n"
+
         data = self.db.get(key)
         if len(data) == 0:
             return b"*-1\r\n"
 
+        value = self.lpop(key)
+        return (
+                b"*2\r\n"
+                + self.utils.bulk_string(key)
+                + value
+                )
 
-    def blpop(self):
-        pass
+
+    def blpop(self, data) -> bytes:
+        if self.is_in_transaction():
+            return self.queue_command(data)
+        else:
+            key = data[1]
+            timemout = int(data[2])
+            return self._blpop(key, timeout)
 
