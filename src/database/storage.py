@@ -6,18 +6,19 @@ import time
 class DataTypes(Enum):
     STRING = "string"
     STREAM = "stream"
+    LIST = "list"
 
 class DataBaseManager:
     def __init__(self) -> None:
         self.database = {}
-        self.database_lock = threading.Lock()
+        self.lock = threading.Lock()
 
     def _is_exist(self, key) -> bool:
         self._is_expire(key)
         return key in self.database
 
     def is_exist(self, key) -> bool:
-        with self.database_lock:
+        with self.lock:
             self._is_expire(key)
             return key in self.database
 
@@ -30,7 +31,7 @@ class DataBaseManager:
 
 
     def set(self, key, value) -> bool:
-        with self.database_lock:
+        with self.lock:
             if not self._is_exist(key):
                 self.database[key] = {
                     "type": DataTypes.STRING,
@@ -39,8 +40,19 @@ class DataBaseManager:
                 }
             self.database[key]['value'] = value
 
+    def set_list(self, key, value):
+        with self.db.lock:
+            if not self._exist(key):
+                self.database[key] = {
+                    "type": DataType.LIST,
+                    "condition":
+                    "value": []
+                }
+            if value is not None:
+                self.database[key]['value'] = value
+
     def set_expire(self, key, value, expire_time) -> bool:
-        with self.database_lock:
+        with self.lock:
             self.database[key] = {
                 "type": DataTypes.STRING,
                 "expire": True,
@@ -49,19 +61,20 @@ class DataBaseManager:
             }
 
     def get_type(self, key) -> DataTypes | None:
-        with self.database_lock:
+        with self.lock:
             if not self._is_exist(key):
                 return None
             return self.database[key]["type"]
 
     def get(self, key) -> DataTypes | None:
-        with self.database_lock:
+        with self.lock:
             if not self._is_exist(key):
                 return None
             return self.database[key]["value"]
 
     def delete(self, key):
-        with self.database_lock:
+        with self.lock:
             if self._is_exist(key):
                 return None
             del self.database[key]
+

@@ -1,9 +1,15 @@
 from src.commands.base import BaseCommandManager
 
 class ServerManger(BaseCommandManager):
-    def echo(self, data):
-        message = data[1]
-        return self.utils.bulk_string(message)
+    def echo(self, data) -> bytes:
+        if self.is_in_transaction():
+            return self.queue_command(data)
+        else:
+            message = data[1]
+            return self.utils.bulk_string(message)
 
-    def ping(self):
-        return b"+OK\r\n"
+    def ping(self) -> bytes:
+        if self.is_in_transaction():
+            return self.queue_command(data)
+        else:
+            return b"+OK\r\n"
