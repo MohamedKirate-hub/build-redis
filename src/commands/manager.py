@@ -37,7 +37,8 @@ class CommandManager:
             "XREAD": self.stream_manger,
 
             "MULTI": self.transaction_manager,
-            "EXEC": self.transaction_manager
+            "EXEC": self.transaction_manager,
+            "DISCARD": self.transaction_manager,
         }
 
     def execute(self, command, args) -> bytes:

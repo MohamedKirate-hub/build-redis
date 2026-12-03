@@ -39,7 +39,15 @@ class TransactionManager(BaseCommandManager):
             "XADD": self.stream_manger,
             "XRANGE": self.stream_manger,
             "XREAD": self.stream_manger,
+
+            "DISCARD": self,
         }
+    
+    def discard(self, data) -> bytes:
+        if not self.clients_db._is_active(self.address):
+            return b"-ERR DISCARD without MULTI\r\n"
+        self.clients_db.discard(self.address)
+        return b"+OK\r\n"
 
     def multi(self, data) -> bytes:
         if not self.clients_db._is_active(self.address):
@@ -71,6 +79,7 @@ class TransactionManager(BaseCommandManager):
         handler = {
             "MULTI": self.multi,
             "EXEC": self.exec,
+            "DISCARD": self.discard, 
         }
         manager = handler.get(command.upper())
         data = [command.upper(), *args]

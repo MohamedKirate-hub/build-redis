@@ -75,6 +75,17 @@ class ClientsStorage:
             self.database[client_address]["queue"].append(item)
             return True
 
+    def discard(self, client_address) -> bool:
+        with self.lock:
+            if not self._is_exist(client_address):
+                return False
+
+            self.database[client_address] = {
+                "active": False,
+                "queue": []
+            }
+            return True
+
     def delete(self, client_address) -> bool:
         with self.lock:
             if not self._is_exist(client_address):
