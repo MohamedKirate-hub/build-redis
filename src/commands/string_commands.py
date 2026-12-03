@@ -24,6 +24,8 @@ class StringManager(BaseCommandManager):
             return b"+OK\r\n"
 
     def set(self, data) -> bytes:
+        if self.is_in_transaction():
+            return self.queue_command(data)
         if len(data) == 5:
             return self._set_expire(data)
         else:
@@ -31,7 +33,7 @@ class StringManager(BaseCommandManager):
 
     def get(self, data) -> bytes:
         if self.is_in_transaction():
-            self.queue_command(data)
+            return self.queue_command(data)
         else:
             key = data[1]
             self.db._is_expire(key)
@@ -43,7 +45,7 @@ class StringManager(BaseCommandManager):
 
     def incr(self, data) -> bytes:
         if self.is_in_transaction():
-            self.queue_command(data)
+            return self.queue_command(data)
         else:
             key = data[1]
             if not self.db._is_exist(key):
