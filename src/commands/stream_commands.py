@@ -1,12 +1,15 @@
 from src.commands.base import BaseCommandManager
 import time
+import threading
+from src.database.storage import DataType
 
 class StreamManager(BaseCommandManager):
 
     def get_entities(self, key, latest_id):
         res = []
-        if not self.db.exist():
-            return res
+        with self.db.lock:
+            if key not in self.db.database:
+                return res
 
         res.append(key)
         items = self.db.get(key)[::-1]
@@ -14,7 +17,7 @@ class StreamManager(BaseCommandManager):
         if not items:
             return []
 
-        id = self.convert_entry_id(latest_id)
+        id = self.utils.convert_entry_id(latest_id)
         
         with self.db.lock:
             for item in items:
@@ -32,7 +35,7 @@ class StreamManager(BaseCommandManager):
             with self.db.lock:
                 mils = int(time.time() * 1000)
                 seq = 0
-                if self.db._exist(key):
+                if self.db._is_exist(key):
                     ids = [list(id.keys())[0] for id in self.db.database[key]["value"]]
                     last_mils, last_seq = ids[0]
                     if last_mils >= mils:
@@ -46,7 +49,7 @@ class StreamManager(BaseCommandManager):
         if seq == "*":
             seq = 0
             with self.db.lock:
-                if self.db._exist(key):
+                if self.db._is_exist(key):
                     ids = [list(id.keys())[0] for id in self.db.database[key]["value"]]
                     last_mils, last_seq = ids[0]
                     if mils == last_mils:
@@ -61,8 +64,8 @@ class StreamManager(BaseCommandManager):
         if value == (0, 0):
             return "-ERR The ID specified in XADD must be greater than 0-0"
         with self.db.lock:
-            if self.db._exist(key):
-                data = self.db.databse[key]["value"]
+            if self.db._is_exist(key):
+                data = self.db.database[key]["value"]
                 new_mls, new_seq = value
                 old_mls, old_seq = list(data[0].keys())[0]
                 if old_mls > new_mls:
@@ -78,15 +81,23 @@ class StreamManager(BaseCommandManager):
                         )
             return None
 
-    def _xadd(self, key, id):
+    def _xadd(self, key, id, data):
         data = [(data[i], data[i+1]) for i in range(3, len(data), 2)]
         if "*" in id:
             id = self.entry_id_generator(key, id)
             value = self.db.set_stream_value(id, data)
-            self.db.set_stream(key, value)
+
+            with self.db.lock:
+                if key not in self.db.database:
+                    self.db.database[key] = {
+                            "type": DataType.STREAM,
+                            "condition": threading.Condition(),
+                            "value": []}
+
             condition = self.db.get_condition(key)
             with condition:
-                self.database[key]["value"].insert(0, value)
+                with self.db.lock:
+                    self.db.database[key]["value"].insert(0, value)
                 condition.notify_all()
 
             return self.utils.bulk_string('-'.join(map(str, id)))
@@ -95,11 +106,18 @@ class StreamManager(BaseCommandManager):
             id = self.utils.convert_entry_id(id)
             message = self._entry_id_validator(key, id)
             value = self.db.set_stream_value(id, data)
-            condition = self.db.get_condition(key)
             if message is None:
-                self.db.set_stream(key, value)
+                with self.db.lock:
+                    if key not in self.db.database:
+                        self.db.database[key] = {
+                                "type": DataType.STREAM,
+                                "condition": threading.Condition(),
+                                "value": []}
+
+                condition = self.db.get_condition(key)
                 with condition:
-                    self.database[key]["value"].insert(0, value)
+                    with self.db.lock:
+                        self.db.database[key]["value"].insert(0, value)
                     condition.notify_all()
 
                 return self.utils.bulk_string('-'.join(map(str, id)))
@@ -129,7 +147,7 @@ class StreamManager(BaseCommandManager):
                 end_mils, end_seq = list(map(int, data[3].split('-')))
 
             res = []
-            for item in self.database[key]["value"][::-1]:
+            for item in self.db.database[key]["value"][::-1]:
                 id = list(item.keys())[-1]
                 if (start_mils, start_seq) <= id <= (end_mils, end_seq):
                     res.extend([
@@ -160,17 +178,23 @@ class StreamManager(BaseCommandManager):
             if "$" in ids:
                 latest_id = {}
                 for stream_key in keys:
-                    self.db.set_stream(stream_key)
                     with self.db.lock:
-                        if self.db.database[stream_key].get("value"):
-                            latest_id[stream_key] = next(
-                                    iter(self.db.database[stream_key]["value"][0])
-                                    )
-                        else:
-                            latest_id[stream_key] = (0, 0)
+                        if stream_key not in self.db.database:
+                            self.db.database[key] = {
+                                    "type": DataType.STREAM,
+                                    "condition": threading.Condition(),
+                                    "value": []}
 
-                    condition = self.db.get_condition()
+                    condition = self.db.get_condition(stream_key)
                     with condition:
+                        with self.db.lock:
+                            if self.db.database[stream_key].get("value"):
+                                latest_id[stream_key] = next(
+                                        iter(self.db.database[stream_key]["value"][0])
+                                        )
+                            else:
+                                latest_id[stream_key] = (0, 0)
+
                         wait_timeout = None if timeout == 0 else timeout / 1000
                         condition.wait(timeout=wait_timeout)
 
@@ -232,7 +256,7 @@ class StreamManager(BaseCommandManager):
         else:
             key = data[1]
             id = data[2]
-            return self._xadd(key, id)
+            return self._xadd(key, id, data)
 
     def xrange(self, data):
         if self.is_in_transaction():
@@ -245,4 +269,14 @@ class StreamManager(BaseCommandManager):
             return self.queue_command(data)
         else:
             return self._xread(data)
+
+    def execute(self, command, args) -> bytes:
+        handler = {
+            "XREAD": self.xread,
+            "XADD": self.xadd,
+            "XRANGE": self.xrange,
+        }
+        manager = handler.get(command.upper())
+        data = [command.upper(), *args]
+        return manager(data)
 

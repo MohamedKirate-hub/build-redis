@@ -13,3 +13,12 @@ class ServerManger(BaseCommandManager):
             return self.queue_command(data)
         else:
             return b"+OK\r\n"
+
+    def execute(self, command, args) -> bytes:
+        handler = {
+            "ECHO": self.echo,
+            "PING": self.ping,
+        }
+        manager = handler.get(command.upper())
+        data = [command.upper(), *args]
+        return manager(data)

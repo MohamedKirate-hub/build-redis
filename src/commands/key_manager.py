@@ -10,3 +10,10 @@ class KeyManager(BaseCommandManager):
         else:
             key = data[1]
             return self._type(key)
+    def execute(self, command, args) -> bytes:
+        handler = {
+            "TYPE": self.type
+        }
+        manager = handler.get(command.upper())
+        data = [command.upper(), *args]
+        return manager(data)

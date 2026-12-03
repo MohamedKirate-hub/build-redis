@@ -123,7 +123,7 @@ class ListManager(BaseCommandManager):
 
         with condition:
             state = condition.wait_for(
-                    lambda: self.db.exist(key) and len(self.db.get(key)) > 0
+                    lambda: self.db.is_exist(key) and len(self.db.get(key)) > 0
                     ,timeout=timeout)
         if state is False:
             return b"*-1\r\n"
@@ -145,6 +145,19 @@ class ListManager(BaseCommandManager):
             return self.queue_command(data)
         else:
             key = data[1]
-            timeout = int(data[2])
+            timeout = float(data[2])
             return self._blpop(key, timeout)
+
+    def execute(self, command, args) -> bytes:
+        handler = {
+            "RPUSH": self.rpush,
+            "LPUSH": self.lpush,
+            "LPOP": self.lpop,
+            "BLPOP": self.blpop,
+            "LLEN": self.llen,
+            "LRANGE": self.lrange,
+        }
+        manager = handler.get(command.upper())
+        data = [command.upper(), *args]
+        return manager(data)
 

@@ -23,15 +23,11 @@ class StringManager(BaseCommandManager):
             self.db.set_expire(key, value, expire_time)
             return b"+OK\r\n"
 
-    def set(self, data):
-        pass #TODO do it
-
-    def execute(self, command, args):
-        handler = {
-            "GET": self.get,
-            "INCR": self.incr
-        }
-        return handler.get(command)(args)
+    def set(self, data) -> bytes:
+        if len(data) == 5:
+            return self._set_expire(data)
+        else:
+            return self._set(data)
 
     def get(self, data) -> bytes:
         if self.is_in_transaction():
@@ -46,9 +42,9 @@ class StringManager(BaseCommandManager):
         if self.is_in_transaction():
             self.queue_command(data)
         else:
-            key = data[0]
-            if not self.db._exist(key):
-                self.db.set(key, "0")
+            key = data[1]
+            if not self.db._is_exist(key):
+                value = self.db.set(key, "0")
             value = self.db.get(key)
             try:
                 value = str(int(value) + 1)
@@ -57,3 +53,12 @@ class StringManager(BaseCommandManager):
             except ValueError:
                 return b"-ERR value is not an integer or out of range\r\n"
 
+    def execute(self, command, args) -> bytes:
+        handler = {
+            "GET": self.get,
+            "SET": self.set,
+            "INCR": self.incr
+        }
+        manager = handler.get(command.upper())
+        data = [command.upper(), *args]
+        return manager(data)

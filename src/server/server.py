@@ -1,4 +1,7 @@
-from src.parser.parser import RedisParser
+from src.parser.parser import CommandParser
+from src.commands.manager import CommandManager
+from src.database.storage import DataBaseManager
+from src.database.clients import ClientsStorage
 import threading
 import socket
 
@@ -6,23 +9,34 @@ class Server:
     def __init__(self, host, port):
         self.port = port
         self.host = host
-        self.redis_parser = RedisParser()
-        self.database = {}
-        self.clients_lock = threading.Lock()
-        self.clients = {}
+        self.parser = CommandParser()
+        self.db = DataBaseManager()
+        self.clients_db = ClientsStorage()
 
-    def _response(self, conn, client_address):
-        with self.clients_lock:
-            client_data = self.clients[client_address]
-        # redis_exec = RedisExecution(conn, self.database,
-        #                             client_data)
+    def _response_sender(self, manager, conn, data) -> None:
+        command = data[0]
+        args = data[1:]
+
+        response = manager.execute(command, args)
+        conn.sendall(response)
+
+    def _response(self, conn, address):
+        command_manger = CommandManager(conn, address,
+                                             self.db,
+                                             self.clients_db)
+        buffer = b""
         while True:
-            data = conn.recv(1024)
-            if not data:
+            chunk = conn.recv(1024)
+            if not chunk:
                 break
-            args = self.redis_parser.parse_array(data)
-            # redis_exec.exec_command(args)
+            buffer += chunk
 
+            while buffer:
+                result = self.parser.parse_array(buffer)
+                if result is None:
+                    break
+                command, buffer = result
+                self._response_sender(command_manger, conn, command)
         conn.close()
 
     def start_server(self):
@@ -30,10 +44,4 @@ class Server:
                                   reuse_port=True) as server:
             while True:
                 conn, address = server.accept()
-                with self.clients_lock:
-                    if address not in self.clients:
-                        self.clients[address] = {
-                                "in_multi": False,
-                                "queue": []
-                                }
                 threading.Thread(target=self._response, args=(conn, address)).start()

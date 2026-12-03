@@ -16,31 +16,31 @@ class CommandManager:
         self.transaction_manager = TransactionManager(conn, address, database, clients_db)
 
         self.commands = {
-            "INCR": self.string_manger.incr,
-            "GET": self.string_manger.get,
-            "SET": self.string_manger.set, # TODO complete set,
+            "INCR": self.string_manger,
+            "GET": self.string_manger,
+            "SET": self.string_manger,
 
-            "TYPE": self.key_manger.type,
+            "TYPE": self.key_manger,
 
-            "ECHO": self.server_manager.echo,
-            "PING": self.server_manager.ping,
+            "ECHO": self.server_manager,
+            "PING": self.server_manager,
 
-            "RPUSH": self.list_manager.rpush,
-            "LPUSH": self.list_manager.lpush,
-            "LPOP": self.list_manager.lpop,
-            "LLEN": self.list_manager.llen,
-            "LRANGE": self.list_manager.lrange,
-            "BLPOP": self.list_manager.blpop,
+            "RPUSH": self.list_manager,
+            "LPUSH": self.list_manager,
+            "LPOP": self.list_manager,
+            "LLEN": self.list_manager,
+            "LRANGE": self.list_manager,
+            "BLPOP": self.list_manager,
 
-            "XADD": self.stream_manger.xadd,
-            "XRANGE": self.stream_manger.xrange,
-            "XREAD": self.stream_manger.xread,
+            "XADD": self.stream_manger,
+            "XRANGE": self.stream_manger,
+            "XREAD": self.stream_manger,
 
-            "MULTI": self.transaction_manager.multi,
-            "EXEC": self.transaction_manager.exec
+            "MULTI": self.transaction_manager,
+            "EXEC": self.transaction_manager
         }
 
-    def execute(self, command, args):
+    def execute(self, command, args) -> bytes:
         manager = self.commands.get(command)
-        return manager(args)
+        return manager.execute(command, args)
     

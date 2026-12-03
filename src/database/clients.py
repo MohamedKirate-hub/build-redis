@@ -4,7 +4,7 @@ import threading
 class ClientsStorage:
     def __init__(self):
         self.database = {}
-        self.lock = threading.RLock()
+        self.lock = threading.Lock()
 
     def _is_exist(self, client_address) -> bool:
         return client_address in self.database
