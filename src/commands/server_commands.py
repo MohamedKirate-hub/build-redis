@@ -12,7 +12,7 @@ class ServerManger(BaseCommandManager):
         if self.is_in_transaction():
             return self.queue_command(data)
         else:
-            return b"+OK\r\n"
+            return b"+PONG\r\n"
 
     def execute(self, command, args) -> bytes:
         handler = {

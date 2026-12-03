@@ -27,7 +27,7 @@ class DataBaseManager:
             if (self._is_exist(key)
                 and self.database[key]['expire']):
                 if time.time() >= self.database[key]['time']:
-                    self.delete(key)
+                    self._delete(key)
 
 
     def set(self, key, value) -> bool:
@@ -99,7 +99,5 @@ class DataBaseManager:
             return self.database[key].get("condition", None)
 
     def _delete(self, key):
-        if self._is_exist(key):
-            return None
         del self.database[key]
 

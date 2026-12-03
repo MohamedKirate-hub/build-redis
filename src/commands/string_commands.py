@@ -34,7 +34,10 @@ class StringManager(BaseCommandManager):
             self.queue_command(data)
         else:
             key = data[1]
+            self.db._is_expire(key)
             value = self.db.get(key)
+            if value is None:
+                return b"$-1\r\n"
             return self.utils.bulk_string(value)
 
 

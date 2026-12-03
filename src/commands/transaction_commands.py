@@ -11,7 +11,6 @@ class TransactionManager(BaseCommandManager):
 
     def exec(self, data) -> bytes:
         if not self.clients_db.is_active(self.address):
-            print("i'm here")
             return b"-ERR EXEC without MULTI\r\n"
         commands = self.clients_db.get_queue(self.address)
         res = []
