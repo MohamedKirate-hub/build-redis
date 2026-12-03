@@ -14,5 +14,5 @@ class BaseCommandManager:
         return client_data["active"]
 
     def queue_command(self, data):
-        self.client_store.add(self.client_address, data)
+        self.clients_db.add(self.address, data)
         return b"+QUEUED\r\n"
