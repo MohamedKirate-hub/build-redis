@@ -1,8 +1,45 @@
 from src.commands.base import BaseCommandManager
+from src.commands.key_manager import KeyManager
+from src.commands.server_commands import ServerManger
+from src.commands.string_commands import StringManager
+from src.commands.list_commands import ListManager
+from src.commands.stream_commands import StreamManager
+import time
 
 class TransactionManager(BaseCommandManager):
-    def _exec_manager(self, command, args):
-        pass
+    def _manager_setup(self):
+        self.string_manger = StringManager(self.conn, self.address,
+                                           self.db, self.clients_db)
+        self.key_manger = KeyManager(self.conn, self.address,
+                                     self.db, self.clients_db)
+        self.server_manager = ServerManger(self.conn, self.address,
+                                           self.db, self.clients_db)
+        self.list_manager = ListManager(self.conn, self.address,
+                                        self.db, self.clients_db)
+        self.stream_manger = StreamManager(self.conn, self.address,
+                                           self.db, self.clients_db)
+
+        self.commands = {
+            "INCR": self.string_manger,
+            "GET": self.string_manger,
+            "SET": self.string_manger,
+
+            "TYPE": self.key_manger,
+
+            "ECHO": self.server_manager,
+            "PING": self.server_manager,
+
+            "RPUSH": self.list_manager,
+            "LPUSH": self.list_manager,
+            "LPOP": self.list_manager,
+            "LLEN": self.list_manager,
+            "LRANGE": self.list_manager,
+            "BLPOP": self.list_manager,
+
+            "XADD": self.stream_manger,
+            "XRANGE": self.stream_manger,
+            "XREAD": self.stream_manger,
+        }
 
     def multi(self, data) -> bytes:
         if not self.clients_db._is_active(self.address):
@@ -12,13 +49,23 @@ class TransactionManager(BaseCommandManager):
     def exec(self, data) -> bytes:
         if not self.clients_db.is_active(self.address):
             return b"-ERR EXEC without MULTI\r\n"
-        commands = self.clients_db.get_queue(self.address)
-        res = []
-        for command in commands:
-            pass
 
         self.clients_db.deactivate(self.address)
-        return b"*0\r\n"
+        self._manager_setup()
+
+        commands = self.clients_db.get_queue(self.address)
+        results = []
+        for command in commands:
+            cmd = command[0].upper()
+            args = command[1:]
+            manager = self.commands.get(cmd)
+            response = manager.execute(cmd, args)
+            results.append(response)
+
+        return (
+                f"*{len(results)}\r\n".encode()
+                + b"".join(results)
+                )
 
     def execute(self, command, args) -> bytes:
         handler = {
