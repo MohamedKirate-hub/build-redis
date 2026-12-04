@@ -46,7 +46,11 @@ class ClientsStorage:
 
             self.database[client_address] = {
                 "active": False,
-                "queue": []
+                "queue": [],
+                "watched": {
+                    "active": False,
+                    "keys":{}
+                }
             }
             return True
 
@@ -93,3 +97,22 @@ class ClientsStorage:
 
             del self.database[client_address]
             return True
+    def _is_watch_active(self, client_address) -> bool:
+        return self.database[client_address]["watched"]["active"]
+
+    def watch_active(self, client_address):
+        with self.lock:
+            self.database[client_address]["watched"]["active"] = True
+
+
+    def add_tracker(self, client_address, key):
+        #if key not in key not in keys_version set 1
+        # set a version at self.keys_tracker.get(key, 0) + 1 
+        if key not in self.vbcc:
+            self.vbcc
+
+    def activate_watch(self, client_address):
+        pass
+
+    def unwatch(self, client_address):
+        pass
