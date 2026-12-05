@@ -75,11 +75,15 @@ class TransactionManager(BaseCommandManager):
                 + b"".join(results)
                 )
 
+    def watch(self, data):
+        return b"+OK\r\n"
+
     def execute(self, command, args) -> bytes:
         handler = {
             "MULTI": self.multi,
             "EXEC": self.exec,
-            "DISCARD": self.discard, 
+            "DISCARD": self.discard,
+            "WATCH": self.watch,
         }
         manager = handler.get(command.upper())
         data = [command.upper(), *args]
