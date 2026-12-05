@@ -67,7 +67,7 @@ class TransactionManager(BaseCommandManager):
         for key, version in watched.items():
             current_version = self.db.versions.get(key, 0)
             if current_version != version:
-                self.clients_db.clear_tracker(self.address)
+                self.clients_db.discard(self.address)
                 return b"*-1\r\n"
 
         commands = self.clients_db.get_queue(self.address)
