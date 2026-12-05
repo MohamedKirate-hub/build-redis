@@ -75,7 +75,9 @@ class TransactionManager(BaseCommandManager):
                 + b"".join(results)
                 )
 
-    def watch(self, data):
+    def watch(self, data) -> bytes:
+        if not self.clients_db.is_active(self.address):
+            return b"-ERR WATCH inside MULTI is not allowed\r\n"
         return b"+OK\r\n"
 
     def execute(self, command, args) -> bytes:
