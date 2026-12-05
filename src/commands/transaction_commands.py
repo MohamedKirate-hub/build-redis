@@ -41,7 +41,7 @@ class TransactionManager(BaseCommandManager):
             "XREAD": self.stream_manger,
 
             "DISCARD": self,
-            "WATCH": self,
+            # "WATCH": self,
         }
     
     def discard(self, data) -> bytes:
@@ -77,7 +77,7 @@ class TransactionManager(BaseCommandManager):
                 )
 
     def watch(self, data) -> bytes:
-        if not self.clients_db.is_active(self.address):
+        if self.clients_db.is_active(self.address):
             return b"-ERR WATCH inside MULTI is not allowed\r\n"
         return b"+OK\r\n"
 
