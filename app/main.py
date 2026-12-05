@@ -1,7 +1,12 @@
 from src.server.server import Server
+import argparse
 
 def main():
-    server = Server("localhost", 6379)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", default=6380)
+    args = parser.parse_args()
+    PORT = int(args.port)
+    server = Server("localhost", PORT)
     server.start_server()
 
 if __name__ == "__main__":
