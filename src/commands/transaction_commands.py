@@ -43,6 +43,7 @@ class TransactionManager(BaseCommandManager):
             "DISCARD": self,
             # "WATCH": self,
         }
+        self.watched_commands = ["SET", "INCR", "RPUSH", "LPUSH", "LPOP", "BLPOP", "XADD"], 
     
     def discard(self, data) -> bytes:
         if not self.clients_db._is_active(self.address):
@@ -53,10 +54,6 @@ class TransactionManager(BaseCommandManager):
     def multi(self, data) -> bytes:
         if not self.clients_db._is_active(self.address):
             self.clients_db.activate(self.address)
-        with self.db.lock:
-            with self.clients.lock:
-                key = data[1]
-                self.clients.watched[key] = self.db.vesrion.get(key, 0)
         return b"+OK\r\n"
 
     def exec(self, data) -> bytes:
@@ -65,6 +62,13 @@ class TransactionManager(BaseCommandManager):
 
         self.clients_db.deactivate(self.address)
         self._manager_setup()
+        watched = self.clients_db.get(self.address)["watched"]
+
+        for key, version in watched.items():
+            current_version = self.db.versions.get(key, 0)
+            if current_version != version:
+                self.clients_db.clear_tracker(self.address)
+                return b"*-1\r\n"
 
         commands = self.clients_db.get_queue(self.address)
         results = []
@@ -83,6 +87,12 @@ class TransactionManager(BaseCommandManager):
     def watch(self, data) -> bytes:
         if self.clients_db.is_active(self.address):
             return b"-ERR WATCH inside MULTI is not allowed\r\n"
+        
+        client = self.clients_db.get(self.address)
+        with self.db.lock:
+            for key in data[1:]:
+                version = self.db.versions.get(key, 0)
+                self.clients_db.tracking(self.address, key, version)
         return b"+OK\r\n"
 
     def execute(self, command, args) -> bytes:

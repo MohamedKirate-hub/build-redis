@@ -4,7 +4,6 @@ import threading
 class ClientsStorage:
     def __init__(self):
         self.database = {}
-        self.watched = {}
         self.lock = threading.Lock()
 
     def _is_exist(self, client_address) -> bool:
@@ -48,6 +47,7 @@ class ClientsStorage:
             self.database[client_address] = {
                 "active": False,
                 "queue": [],
+                "watched": {}
             }
             return True
 
@@ -58,7 +58,8 @@ class ClientsStorage:
 
             return {
                 "active": self.database[client_address]["active"],
-                "queue": self.database[client_address]["queue"]
+                "queue": self.database[client_address]["queue"],
+                "watched": self.database[client_address]["watched"]
             }
 
     def get_queue(self, client_address):
@@ -84,32 +85,28 @@ class ClientsStorage:
             self.database[client_address] = {
                 "active": False,
                 "queue": [],
+                "watched": {}
                 }
             return True
-
-    def delete(self, client_address) -> bool:
+    
+    def clear_tracker(self, address) -> None:
         with self.lock:
-            if not self._is_exist(client_address):
+            if not self._is_exist(address):
+                return None
+
+        self.database[address]["watched"] = {}
+
+    def delete(self, address) -> bool:
+        with self.lock:
+            if not self._is_exist(address):
                 return False
 
-            del self.database[client_address]
+            del self.database[address]
             return True
-    def _is_watch_active(self, client_address) -> bool:
-        return self.database[client_address]["watched"]["active"]
 
-    def watch_active(self, client_address):
+    def tracking(self, address, key, version):
         with self.lock:
-            self.database[client_address]["watched"]["active"] = True
-
-
-    def add_tracker(self, client_address, key):
-        #if key not in key not in keys_version set 1
-        # set a version at self.keys_tracker.get(key, 0) + 1 
-        if key not in self.vbcc:
-            self.vbcc
-
-    def activate_watch(self, client_address):
-        pass
+            self.database[address]["watched"][key] = version
 
     def unwatch(self, client_address):
         pass
