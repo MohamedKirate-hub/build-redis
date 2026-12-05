@@ -41,6 +41,7 @@ class TransactionManager(BaseCommandManager):
             "XREAD": self.stream_manger,
 
             "DISCARD": self,
+            "WATCH": self,
         }
     
     def discard(self, data) -> bytes:
