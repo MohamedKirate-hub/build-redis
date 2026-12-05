@@ -1,6 +1,5 @@
 from enum import Enum
 import threading
-import json
 import time
 
 class DataType(Enum):
