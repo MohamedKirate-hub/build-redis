@@ -4,6 +4,7 @@ import threading
 class ClientsStorage:
     def __init__(self):
         self.database = {}
+        self.watched = {}
         self.lock = threading.Lock()
 
     def _is_exist(self, client_address) -> bool:
@@ -47,10 +48,6 @@ class ClientsStorage:
             self.database[client_address] = {
                 "active": False,
                 "queue": [],
-                "watched": {
-                    "active": False,
-                    "keys":{}
-                }
             }
             return True
 
@@ -86,8 +83,8 @@ class ClientsStorage:
 
             self.database[client_address] = {
                 "active": False,
-                "queue": []
-            }
+                "queue": [],
+                }
             return True
 
     def delete(self, client_address) -> bool:

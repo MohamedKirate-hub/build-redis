@@ -53,6 +53,10 @@ class TransactionManager(BaseCommandManager):
     def multi(self, data) -> bytes:
         if not self.clients_db._is_active(self.address):
             self.clients_db.activate(self.address)
+        with self.db.lock:
+            with self.clients.lock:
+                key = data[1]
+                self.clients.watched[key] = self.db.vesrion.get(key, 0)
         return b"+OK\r\n"
 
     def exec(self, data) -> bytes:

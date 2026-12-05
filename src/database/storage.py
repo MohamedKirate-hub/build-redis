@@ -12,6 +12,7 @@ class DataType(Enum):
 class DataBaseManager:
     def __init__(self) -> None:
         self.database = {}
+        self.versions = {}
         self.lock = threading.Lock()
 
     def _is_exist(self, key) -> bool:
@@ -37,6 +38,7 @@ class DataBaseManager:
                 "expire": False,
                 "value": value
             }
+            self.versions[key] = self.versions.get(key, 0) + 1
             return True
 
     def set_list(self, key, value):
@@ -49,6 +51,7 @@ class DataBaseManager:
                 }
             if value is not None:
                 self.database[key]['value'].extend(value)
+            # self.versions[key] = self.versions.get(key, 0) + 1
     
     def set_stream(self, key, value=None) -> None:
         with self.lock:
