@@ -94,6 +94,10 @@ class TransactionManager(BaseCommandManager):
                 version = self.db.versions.get(key, 0)
                 self.clients_db.tracking(self.address, key, version)
         return b"+OK\r\n"
+    
+    def unwatch(self, data) -> bytes:
+        self.clients_db.clear_tracker(self.address)
+        return b"+OK\r\n"
 
     def execute(self, command, args) -> bytes:
         handler = {
@@ -101,6 +105,7 @@ class TransactionManager(BaseCommandManager):
             "EXEC": self.exec,
             "DISCARD": self.discard,
             "WATCH": self.watch,
+            "UNWATCH": self.unwatch
         }
         manager = handler.get(command.upper())
         data = [command.upper(), *args]

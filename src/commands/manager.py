@@ -40,6 +40,7 @@ class CommandManager:
             "EXEC": self.transaction_manager,
             "DISCARD": self.transaction_manager,
             "WATCH": self.transaction_manager,
+            "UNWATCH": self.transaction_manager,
         }
 
     def execute(self, command, args) -> bytes:
