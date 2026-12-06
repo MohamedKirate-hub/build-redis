@@ -7,13 +7,13 @@ from src.commands.transaction_commands import TransactionManager
 
 
 class CommandManager:
-    def __init__(self, conn, address, database, clients_db):
-        self.string_manger = StringManager(conn, address, database, clients_db)
-        self.key_manger = KeyManager(conn, address, database, clients_db)
-        self.server_manager = ServerManger(conn, address, database, clients_db)
-        self.list_manager = ListManager(conn, address, database, clients_db)
-        self.stream_manger = StreamManager(conn, address, database, clients_db)
-        self.transaction_manager = TransactionManager(conn, address, database, clients_db)
+    def __init__(self, conn, address, database, clients_db, metadata):
+        self.string_manger = StringManager(conn, address, database, clients_db, metadata)
+        self.key_manger = KeyManager(conn, address, database, clients_db, metadata)
+        self.server_manager = ServerManger(conn, address, database, clients_db, metadata)
+        self.list_manager = ListManager(conn, address, database, clients_db, metadata)
+        self.stream_manger = StreamManager(conn, address, database, clients_db, metadata)
+        self.transaction_manager = TransactionManager(conn, address, database, clients_db, metadata)
 
         self.commands = {
             "INCR": self.string_manger,

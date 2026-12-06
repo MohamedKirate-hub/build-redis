@@ -16,8 +16,9 @@ class ServerManger(BaseCommandManager):
 
     def info(self, data) -> bytes:
         parameter = data[1]
+        role = self.metadata.role
         if parameter == "replication":
-            return self.utils.bulk_string("role:master")
+            return self.utils.bulk_string(f"role:{role}")
 
     def execute(self, command, args) -> bytes:
         handler = {

@@ -2,13 +2,15 @@ from src.parser.parser import CommandParser
 from src.commands.manager import CommandManager
 from src.database.storage import DataBaseManager
 from src.database.clients import ClientsStorage
+from src.database.server import ServerMetaData
 import threading
 import socket
 
 class Server:
-    def __init__(self, host, port):
+    def __init__(self, host, port, role):
         self.port = port
         self.host = host
+        self.metadata = ServerMetaData(role)
         self.parser = CommandParser()
         self.db = DataBaseManager()
         self.clients_db = ClientsStorage()
@@ -23,7 +25,8 @@ class Server:
     def _response(self, conn, address):
         command_manger = CommandManager(conn, address,
                                              self.db,
-                                             self.clients_db)
+                                             self.clients_db,
+                                             self.metadata)
         buffer = b""
         while True:
             chunk = conn.recv(1024)

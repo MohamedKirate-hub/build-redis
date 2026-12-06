@@ -9,15 +9,20 @@ import time
 class TransactionManager(BaseCommandManager):
     def _manager_setup(self):
         self.string_manger = StringManager(self.conn, self.address,
-                                           self.db, self.clients_db)
+                                           self.db, self.clients_db,
+                                           self.metadata)
         self.key_manger = KeyManager(self.conn, self.address,
-                                     self.db, self.clients_db)
+                                     self.db, self.clients_db,
+                                     self.metadata)
         self.server_manager = ServerManger(self.conn, self.address,
-                                           self.db, self.clients_db)
+                                           self.db, self.clients_db,
+                                           self.metadata)
         self.list_manager = ListManager(self.conn, self.address,
-                                        self.db, self.clients_db)
+                                        self.db, self.clients_db,
+                                        self.metadata)
         self.stream_manger = StreamManager(self.conn, self.address,
-                                           self.db, self.clients_db)
+                                           self.db, self.clients_db,
+                                           self.metadata)
 
         self.commands = {
             "INCR": self.string_manger,
