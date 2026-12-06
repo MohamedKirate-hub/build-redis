@@ -14,10 +14,16 @@ class ServerManger(BaseCommandManager):
         else:
             return b"+PONG\r\n"
 
+    def info(self, data) -> bytes:
+        parameter = data[1]
+        if parameter == "replication":
+            return self.utils.bulk_string("role:master")
+
     def execute(self, command, args) -> bytes:
         handler = {
             "ECHO": self.echo,
             "PING": self.ping,
+            "INFO": self.info,
         }
         manager = handler.get(command.upper())
         data = [command.upper(), *args]

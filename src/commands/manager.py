@@ -24,6 +24,7 @@ class CommandManager:
 
             "ECHO": self.server_manager,
             "PING": self.server_manager,
+            "INFO": self.server_manager,
 
             "RPUSH": self.list_manager,
             "LPUSH": self.list_manager,
