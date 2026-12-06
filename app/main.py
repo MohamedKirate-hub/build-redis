@@ -15,8 +15,8 @@ def main():
     port = args.port
     master_address = args.replicaof
     if master_address:
-        local_host, port = master_address.split()
-        master_address = (local_host, int(port))
+        local_host, master_port = master_address.split()
+        master_address = (local_host, int(master_port))
 
     server = Server("localhost", port, master_address)
     server.start_server()
