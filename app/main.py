@@ -13,7 +13,7 @@ def main():
 
     args = ServerArguments()
     port = args.port
-    master_address = args.replicaof()
+    master_address = args.replicaof
     if master_address:
         local_host, port = master_address.split()
         master_address = (local_host, int(port))
