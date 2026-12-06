@@ -12,11 +12,13 @@ def main():
     # master_address = args.replicaof
 
     args = ServerArguments()
+    port = args.port
+    master_address = args.replicaof()
     if master_address:
-        local_host, port = args.replicaof.split()
+        local_host, port = master_address.split()
         master_address = (local_host, int(port))
 
-    server = Server("localhost", args.port, master_address)
+    server = Server("localhost", port, master_address)
     server.start_server()
 
 if __name__ == "__main__":
