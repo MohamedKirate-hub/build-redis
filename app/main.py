@@ -8,7 +8,12 @@ def main():
 
     args = parser.parse_args()
     PORT = int(args.port)
-    server = Server("localhost", PORT, args.replicaof)
+    master_address = args.replicaof
+    if master_address:
+        local_host, port = args.replicaof.split()
+        master_address = (local_host, int(port))
+
+    server = Server("localhost", PORT, master_address)
     server.start_server()
 
 if __name__ == "__main__":

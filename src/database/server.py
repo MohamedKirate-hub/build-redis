@@ -1,11 +1,12 @@
 class ServerMetaData:
     def __init__(self, master_address):
-        # role could be None or "localhot port"
         self.role = "master" if master_address is None else "slave"
         self.master_replid = "0" * 40
         self.master_repl_offset = 0
         self.master_host = None
         self.master_port = None
+        if master_address:
+            self.master_host, self.master_port = master_address
 
     def info(self) -> str:
         data = [

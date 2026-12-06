@@ -7,10 +7,10 @@ import threading
 import socket
 
 class Server:
-    def __init__(self, host, port, role):
+    def __init__(self, host, port, master_address):
         self.port = port
         self.host = host
-        self.metadata = ServerMetaData(role)
+        self.metadata = ServerMetaData(master_address)
         self.parser = CommandParser()
         self.db = DataBaseManager()
         self.clients_db = ClientsStorage()
@@ -42,7 +42,15 @@ class Server:
                 self._response_sender(command_manger, conn, command)
         conn.close()
 
+    def master_connection(self):
+        master_socket = socket.create_connection((self.metadata.master_host,
+                                                  self.metadata.master_port))
+        master_socket.sendall(b"*1\r\n$4\r\nPING\r\n")
+
     def start_server(self):
+        if self.metadata.master_host and self.metadata.master_port:
+            self.master_connection()
+
         with socket.create_server((self.host, self.port),
                                   reuse_port=True) as server:
             while True:
