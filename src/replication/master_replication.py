@@ -28,6 +28,6 @@ class MasterReplicationManager:
             self.replica[address]["capa"].add(capa)
             return b"+OK\r\n"
 
-    def psync(self, args) -> bytes:
+    def psync(self, address, args) -> bytes:
         return b"+FULLRESYNC <REPL_ID> 0\r\n"
         
