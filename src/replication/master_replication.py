@@ -2,15 +2,16 @@ class MasterReplicationManager:
     def __init__(self):
         self.replica = {}
 
-    def manager(self, address, args):
+    def manager(self, address, args) -> bytes:
         self.commands = {
-            "REPLCONF": self.replconf
+            "REPLCONF": self.replconf,
+            "PSYNC": self.psync,
         }
         cmd = args[0]
         handler = self.commands.get(cmd)
         return handler(address, args)
 
-    def replconf(self, address, args):
+    def replconf(self, address, args) -> bytes:
         subcmd = args[1]
         if subcmd == "listening-port":
             port = int(args[2])
@@ -26,4 +27,7 @@ class MasterReplicationManager:
             capa = args[2]
             self.replica[address]["capa"].add(capa)
             return b"+OK\r\n"
+
+    def psync(self, args) -> bytes:
+        return b"+FULLRESYNC <REPL_ID> 0\r\n"
         
