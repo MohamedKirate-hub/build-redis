@@ -11,16 +11,16 @@ class ReplicationManager:
         self.conn = socket.create_connection((self.master_host, self.master_port))
 
     def send_commands(self, *args):
-        request = [f"{len(args)}\r\n".encode()]
+        request = [f"*{len(args)}\r\n".encode()]
         for cmd in args:
             value = str(cmd).encode()
             request.append(
-                (f"{len(value)}\r\n".encode()
+                (f"${len(value)}\r\n".encode()
                 + value
                 + b"\r\n"
                 )
             )
-        self.conn.sendall("".join(request))
+        self.conn.sendall(b"".join(request))
 
     def read_line(self) -> bytes:
         data = bytearray()

@@ -9,12 +9,12 @@ import socket
 
 class Server:
     def __init__(self, host, port, master_address):
-        self.port = port
         self.host = host
+        self.port = port
         self.metadata = ServerMetaData(master_address)
         self.parser = CommandParser()
         self.db = DataBaseManager()
-        self.repl_manager = ReplicationManager(port, self.metadata.master_host,
+        self.repl_manager = ReplicationManager(self.port, self.metadata.master_host,
                                                self.metadata.master_port)
         self.clients_db = ClientsStorage()
 
@@ -46,9 +46,9 @@ class Server:
         conn.close()
 
     def start_server(self):
-        self.repl_manager.handshake()
         with socket.create_server((self.host, self.port),
                                   reuse_port=True) as server:
+            self.repl_manager.handshake()
             while True:
                 conn, address = server.accept()
                 threading.Thread(target=self._response, args=(conn, address)).start()
