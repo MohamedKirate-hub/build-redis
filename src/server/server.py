@@ -48,7 +48,8 @@ class Server:
     def start_server(self):
         with socket.create_server((self.host, self.port),
                                   reuse_port=True) as server:
-            self.repl_manager.handshake()
+            if not self.metadata.is_master:
+                self.repl_manager.handshake()
             while True:
                 conn, address = server.accept()
                 threading.Thread(target=self._response, args=(conn, address)).start()

@@ -16,3 +16,7 @@ class ServerMetaData:
                 ]
         return "\r\n".join(data)
 
+    @property
+    def is_master(self) -> bool:
+        return self.master_port is None
+
