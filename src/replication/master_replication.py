@@ -30,5 +30,5 @@ class MasterReplicationManager:
             return b"+OK\r\n"
 
     def psync(self, address, args) -> bytes:
-        return b"+FULLRESYNC  " + str(self.repl_id).encode() + b" 0\r\n"
+        return b"+FULLRESYNC " + str(self.repl_id).encode() + b" 0\r\n"
         
