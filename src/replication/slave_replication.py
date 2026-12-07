@@ -1,6 +1,6 @@
 import socket
 
-class ReplicationManager:
+class SlaveReplicationManager:
     def __init__(self, replport, master_host, master_port):
         self.master_host = master_host
         self.master_port = master_port

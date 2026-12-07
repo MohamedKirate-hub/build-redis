@@ -3,7 +3,8 @@ from src.commands.manager import CommandManager
 from src.database.storage import DataBaseManager
 from src.database.clients import ClientsStorage
 from src.database.server import ServerMetaData
-from src.replication.slave_replication import ReplicationManager
+from src.replication.slave_replication import SlaveReplicationManager
+from src.replication.master_replication import MasterReplicationManager
 import threading
 import socket
 
@@ -14,15 +15,19 @@ class Server:
         self.metadata = ServerMetaData(master_address)
         self.parser = CommandParser()
         self.db = DataBaseManager()
-        self.repl_manager = ReplicationManager(self.port, self.metadata.master_host,
-                                               self.metadata.master_port)
+        if self.metadata.is_master:
+            self.repl_manager = MasterReplicationManager()
+        else:
+            self.repl_manager = SlaveReplicationManager(self.port, self.metadata.master_host,
+                                                   self.metadata.master_port)
         self.clients_db = ClientsStorage()
 
-    def _response_sender(self, manager, conn, data) -> None:
+    def _response_sender(self, manager, conn, data, address) -> None:
         command = data[0]
         args = data[1:]
-
         response = manager.execute(command, args)
+        if response is None:
+            response = self.repl_manager.manager(address, data)
         conn.sendall(response)
 
     def _response(self, conn, address):
@@ -42,7 +47,7 @@ class Server:
                 if result is None:
                     break
                 command, buffer = result
-                self._response_sender(command_manger, conn, command)
+                self._response_sender(command_manger, conn, command, address)
         conn.close()
 
     def start_server(self):

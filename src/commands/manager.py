@@ -44,7 +44,9 @@ class CommandManager:
             "UNWATCH": self.transaction_manager,
         }
 
-    def execute(self, command, args) -> bytes:
+    def execute(self, command, args) -> bytes | None:
         manager = self.commands.get(command)
+        if manager is None:
+            return None
         return manager.execute(command, args)
     
