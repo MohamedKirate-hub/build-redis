@@ -52,9 +52,11 @@ class ReplicationManager:
         
 
     def send_psync(self):
-        pass
+        self.send_commands("PSYNC", "?", "-1")
+        response = self.read_line()
 
     def handshake(self):
         self.connect_to_master()
         self.send_ping()
         self.send_replconf()
+        self.send_psync()
