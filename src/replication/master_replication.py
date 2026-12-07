@@ -1,6 +1,7 @@
 class MasterReplicationManager:
     def __init__(self):
         self.replica = {}
+        self.repl_id = "8371b4fb1155b71f4a04d3e1bc3e18c4a990aeeb"
 
     def manager(self, address, args) -> bytes:
         self.commands = {
@@ -29,5 +30,5 @@ class MasterReplicationManager:
             return b"+OK\r\n"
 
     def psync(self, address, args) -> bytes:
-        return b"+FULLRESYNC <REPL_ID> 0\r\n"
+        return b"+FULLRESYNC  " + str(self.repl_id).encode() + b" 0\r\n"
         
