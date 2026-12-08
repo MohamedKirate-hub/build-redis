@@ -48,6 +48,7 @@ class MasterReplicationManager:
                 rdb_response)
     
     def propagate(self, conn, address, args) -> None:
+        print(args)
         request = self._encode_command(args)
         for key in self.replicas:
             conn = self.replicas[key]["conn"]

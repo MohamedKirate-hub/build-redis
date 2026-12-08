@@ -1,3 +1,4 @@
+from src.parser.parser import CommandParser
 import socket
 
 class SlaveReplicationManager:
@@ -5,6 +6,7 @@ class SlaveReplicationManager:
         self.master_host = master_host
         self.master_port = master_port
         self.replport = replport
+        self.parser = CommandParser()
         self.conn = None
 
     def connect_to_master(self):
@@ -49,14 +51,28 @@ class SlaveReplicationManager:
         response = self.read_line()
         if response != b"+OK":
             raise ConnectionError()
-        
 
-    def send_psync(self):
+    def send_psync(self) -> None:
         self.send_commands("PSYNC", "?", "-1")
         response = self.read_line()
 
-    def listen_to_master(self):
-        pass
+    def listen_to_master(self, command_manager):
+        buffer = bytearray()
+        while True:
+            chunk = self.conn.recv(1024)
+            if not chunk:
+                break
+            buffer.extend(chunk)
+
+            while buffer:
+                result = self.parser.parse_array(bytes(buffer))
+                if result is None:
+                    break
+                command, remain = result
+                buffer = bytearray(remain)
+                command_manager.execute(command[0], command)
+            
+            
 
     def handshake(self):
         self.connect_to_master()

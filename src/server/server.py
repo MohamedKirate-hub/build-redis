@@ -46,18 +46,13 @@ class Server:
         else:
             conn.sendall(response)
 
-    def _response(self, conn, address):
-        command_manger = CommandManager(conn, address,
-                                             self.db,
-                                             self.clients_db,
-                                             self.metadata)
+    def _response(self, conn, address , command_manger):
         buffer = b""
         while True:
             chunk = conn.recv(1024)
             if not chunk:
                 break
             buffer += chunk
-
             while buffer:
                 result = self.parser.parse_array(buffer)
                 if result is None:
@@ -71,6 +66,12 @@ class Server:
                                   reuse_port=True) as server:
             if not self.metadata.is_master:
                 self.repl_manager.handshake()
+
             while True:
                 conn, address = server.accept()
-                threading.Thread(target=self._response, args=(conn, address)).start()
+                command_manger = CommandManager(conn, address,
+                                                self.db, self.clients_db,
+                                                self.metadata)
+                if not self.metadata.is_master:
+                    self.repl_manager.listen_to_master(command_manger)
+                threading.Thread(target=self._response, args=(conn, address, command_manger)).start()
