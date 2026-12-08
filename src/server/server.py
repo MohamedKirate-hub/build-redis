@@ -28,7 +28,11 @@ class Server:
         response = manager.execute(command, args)
         if response is None:
             response = self.repl_manager.manager(address, data)
-        conn.sendall(response)
+        if len(response) == 2:
+            conn.sendall(response[0])
+            conn.sendall(response[1])
+        else:
+            conn.sendall(response)
 
     def _response(self, conn, address):
         command_manger = CommandManager(conn, address,
