@@ -5,7 +5,7 @@ class MasterReplicationManager:
         self.replica = {}
         self.empty_rdb_content = ("UkVESVMwMDEx+glyZWRpcy12ZXIFNy4yLjD6CnJlZGlzLWJpdHPAQPoFY3RpbW"
                           "XCbQi8ZfoIdXNlZC1tZW3CsMQQAPoIYW9mLWJhc2XAAP/wbjv+wP9aog==")
-        self.empty_rdb = str(base64.b64decode(self.empty_rdb_content))
+        self.empty_rdb = base64.b64decode(self.empty_rdb_content)
         self.repl_id = "8371b4fb1155b71f4a04d3e1bc3e18c4a990aeeb"
 
     def manager(self, address, args) -> bytes:
@@ -35,8 +35,7 @@ class MasterReplicationManager:
             return b"+OK\r\n"
 
     def psync(self, address, args) -> bytes:
-        rdb_response = f"${len(self.empty_rdb)}\r\n{self.empty_rdb}".encode()
-        print(rdb_response)
+        rdb_response = f"${len(self.empty_rdb)}\r\n".encode() + self.empty_rdb
         return (b"+FULLRESYNC " + str(self.repl_id).encode() + b" 0\r\n",
                 rdb_response)
         
