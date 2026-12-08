@@ -52,3 +52,4 @@ class MasterReplicationManager:
         for key in self.replicas:
             conn = self.replicas[key]["conn"]
             conn.sendall(request)
+

@@ -55,6 +55,9 @@ class SlaveReplicationManager:
         self.send_commands("PSYNC", "?", "-1")
         response = self.read_line()
 
+    def listen_to_master(self):
+        pass
+
     def handshake(self):
         self.connect_to_master()
         self.send_ping()
