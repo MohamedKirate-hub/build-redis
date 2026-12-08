@@ -56,3 +56,10 @@ class RedisUtils:
             for val in item[1]:
                 response += self.bulk_string(val)
         return response
+    
+    def encode_command(self, command) -> bytes:
+        response = f"*{len(command)}\r\n".encode()
+        for key in command:
+            response += self.bulk_string(key)
+        return response
+

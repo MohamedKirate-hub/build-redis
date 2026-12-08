@@ -21,13 +21,25 @@ class Server:
             self.repl_manager = SlaveReplicationManager(self.port, self.metadata.master_host,
                                                    self.metadata.master_port)
         self.clients_db = ClientsStorage()
+    
+    def is_write_cmd(self, cmd) -> bool:
+        commands = ("SET", "INCR", "RPUSH", "LPUSH", "LPOP",
+                    "BLPOP", "XADD")
+        if cmd in commands:
+            return True
+        return False
 
     def _response_sender(self, manager, conn, data, address) -> None:
         command = data[0]
         args = data[1:]
         response = manager.execute(command, args)
+
+        if self.metadata.is_master and self.is_write_cmd(command):
+            self.repl_manager.propagate(conn, address, data)
+
         if response is None:
-            response = self.repl_manager.manager(address, data)
+            response = self.repl_manager.manager(conn, address, data)
+        
         if len(response) == 2:
             conn.sendall(response[0])
             conn.sendall(response[1])
