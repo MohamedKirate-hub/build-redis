@@ -15,12 +15,18 @@ class Server:
         self.metadata = ServerMetaData(master_address)
         self.parser = CommandParser()
         self.db = DataBaseManager()
-        if self.metadata.is_master:
-            self.repl_manager = MasterReplicationManager()
-        else:
-            self.repl_manager = SlaveReplicationManager(self.port, self.metadata.master_host,
-                                                   self.metadata.master_port)
         self.clients_db = ClientsStorage()
+
+        if self.metadata.is_master:
+            self.repl_manager = MasterReplicationManager(self.db,
+                                                         self.clients_db,
+                                                         self.metadata)
+        else:
+            self.repl_manager = SlaveReplicationManager(
+                                                    self.db,
+                                                    self.clients_db,
+                                                    self.metadata,
+                                                    self.port)
     
     def is_write_cmd(self, cmd) -> bool:
         commands = ("SET", "INCR", "RPUSH", "LPUSH", "LPOP",
@@ -65,13 +71,11 @@ class Server:
         with socket.create_server((self.host, self.port),
                                   reuse_port=True) as server:
             if not self.metadata.is_master:
-                self.repl_manager.handshake()
+                threading.Thread(target = self.repl_manager.start_replication).start()
 
             while True:
                 conn, address = server.accept()
                 command_manger = CommandManager(conn, address,
                                                 self.db, self.clients_db,
                                                 self.metadata)
-                if not self.metadata.is_master:
-                    self.repl_manager.listen_to_master(command_manger)
                 threading.Thread(target=self._response, args=(conn, address, command_manger)).start()

@@ -2,7 +2,11 @@ import base64
 
 
 class MasterReplicationManager:
-    def __init__(self):
+    def __init__(self, db, clients_db, metadata):
+        self.db = db
+        self.clients_db = clients_db
+        self.metadata = metadata
+
         self.replicas = {}
         self.empty_rdb_content = ("UkVESVMwMDEx+glyZWRpcy12ZXIFNy4yLjD6CnJlZGlzLWJpdHPAQPoFY3RpbW"
                           "XCbQi8ZfoIdXNlZC1tZW3CsMQQAPoIYW9mLWJhc2XAAP/wbjv+wP9aog==")
@@ -48,7 +52,6 @@ class MasterReplicationManager:
                 rdb_response)
     
     def propagate(self, conn, address, args) -> None:
-        print(args)
         request = self._encode_command(args)
         for key in self.replicas:
             conn = self.replicas[key]["conn"]

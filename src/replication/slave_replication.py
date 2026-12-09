@@ -1,18 +1,26 @@
 from src.parser.parser import CommandParser
+from src.commands.manager import CommandManager
+from src.server.socket import SocketReader
 import socket
 
 class SlaveReplicationManager:
-    def __init__(self, replport, master_host, master_port):
-        self.master_host = master_host
-        self.master_port = master_port
+    def __init__(self, db, clients_db, metadata, replport):
+        self.db = db
+        self.clients_db = clients_db
+        self.metadata = metadata
+
+        self.master_host = self.metadata.master_host
+        self.master_port = self.metadata.master_port
         self.replport = replport
         self.parser = CommandParser()
-        self.conn = None
+        self.buffer = bytearray()
 
     def connect_to_master(self):
-        self.conn = socket.create_connection((self.master_host, self.master_port))
+        conn = socket.create_connection((self.master_host,
+                                         self.master_port))
+        return conn
 
-    def send_commands(self, *args):
+    def send_commands(self, conn, *args):
         request = [f"*{len(args)}\r\n".encode()]
         for cmd in args:
             value = str(cmd).encode()
@@ -22,44 +30,41 @@ class SlaveReplicationManager:
                 + b"\r\n"
                 )
             )
-        self.conn.sendall(b"".join(request))
+        conn.sendall(b"".join(request))
 
-    def read_line(self) -> bytes:
-        data = bytearray()
-        while not data.endswith(b"\r\n"):
-            chunk = self.conn.recv(1024)
-            if not chunk:
-                break
-            data.extend(chunk)
-        return bytes(data[:-2])
-
-    def send_ping(self):
-        self.send_commands("PING")
-        response = self.read_line()
+    def send_ping(self, conn, reader):
+        self.send_commands(conn, "PING")
+        response = reader.read_line()
         if response != b"+PONG":
             raise ConnectionError("Connetion To Master is Failed")
         return response
 
-
-    def send_replconf(self):
-        self.send_commands("REPLCONF", "listening-port", str(self.replport))
-        response = self.read_line()
+    def send_replconf(self, conn, reader):
+        self.send_commands(conn, "REPLCONF", "listening-port", str(self.replport))
+        response = reader.read_line()
         if response != b"+OK":
             raise ConnectionError()
 
-        self.send_commands("REPLCONF", "capa", "psync2")
-        response = self.read_line()
+        self.send_commands(conn, "REPLCONF", "capa", "psync2")
+        response = reader.read_line()
         if response != b"+OK":
             raise ConnectionError()
 
-    def send_psync(self) -> None:
-        self.send_commands("PSYNC", "?", "-1")
-        response = self.read_line()
+    def send_psync(self, conn) -> None:
+        self.send_commands(conn, "PSYNC", "?", "-1")
 
-    def listen_to_master(self, command_manager):
+    def read_rdb(self, conn, reader) -> None:
+        header = reader.read_line()
+        if not header.startswith(b"$"):
+            raise ConnectionError()
+
+        rdb_size = int(header[1:])
+        rdb_data = reader.read_some(rdb_size)
+
+    def listen_to_master(self, conn, command_manager):
         buffer = bytearray()
         while True:
-            chunk = self.conn.recv(1024)
+            chunk = conn.recv(1)
             if not chunk:
                 break
             buffer.extend(chunk)
@@ -68,14 +73,26 @@ class SlaveReplicationManager:
                 result = self.parser.parse_array(bytes(buffer))
                 if result is None:
                     break
+
                 command, remain = result
                 buffer = bytearray(remain)
-                command_manager.execute(command[0], command)
-            
-            
+                command_manager.execute(command[0], command[1:])
 
-    def handshake(self):
-        self.connect_to_master()
-        self.send_ping()
-        self.send_replconf()
-        self.send_psync()
+    def start_replication(self):
+        conn = self.connect_to_master()
+        reader = SocketReader(conn)
+
+        self.send_ping(conn, reader)
+        self.send_replconf(conn, reader)
+        self.send_psync(conn)
+
+        response = reader.read_line()
+        if response.startswith(b"+FULLRESYNC"):
+            self.read_rdb(conn, reader)
+
+        command_manager = CommandManager(conn, (0, 0),
+                                         self.db, self.clients_db,
+                                         self.metadata)
+        self.listen_to_master(conn, command_manager)
+
+
