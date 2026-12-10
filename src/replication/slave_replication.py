@@ -90,6 +90,8 @@ class SlaveReplicationManager:
                     break
 
                 command, remain = result
+                consumed = len(buffer) - len(remain)
+                self.offset += consumed
                 buffer = bytearray(remain)
                 if self.manager(conn, command[0], command[1:]):
                     continue
