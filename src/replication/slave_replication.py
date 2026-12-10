@@ -32,15 +32,16 @@ class SlaveReplicationManager:
             )
         conn.sendall(b"".join(request))
     
-    def manager(self, conn, command, args):
+    def manager(self, conn, command, args) -> bool:
         handler = {
                 "REPLCONF": self.replconf
                 }
+
         executer = handler.get(command)
-        if not executer:
-            return None
-        executer(conn, args)
-        return b"+OK\r\n"
+        if executer:
+            executer(conn, args)
+            return True
+        return False
 
     def send_ping(self, conn, reader):
         self.send_commands(conn, "PING")
