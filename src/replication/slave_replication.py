@@ -79,7 +79,7 @@ class SlaveReplicationManager:
     def listen_to_master(self, conn, command_manager):
         buffer = bytearray()
         while True:
-            chunk = conn.recv(1)
+            chunk = conn.recv(4096)
             if not chunk:
                 break
             buffer.extend(chunk)
