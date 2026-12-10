@@ -13,7 +13,7 @@ class SlaveReplicationManager:
         self.master_port = self.metadata.master_port
         self.replport = replport
         self.parser = CommandParser()
-        self.buffer = bytearray()
+        self.offset = 0
 
     def connect_to_master(self):
         conn = socket.create_connection((self.master_host,
@@ -31,6 +31,16 @@ class SlaveReplicationManager:
                 )
             )
         conn.sendall(b"".join(request))
+    
+    def manager(self, conn, command, args):
+        handler = {
+                "REPLCONF": self.replconf
+                }
+        executer = handler.get(command)
+        if not executer:
+            return None
+        executer(conn, args)
+        return b"+OK\r\n"
 
     def send_ping(self, conn, reader):
         self.send_commands(conn, "PING")
@@ -49,6 +59,10 @@ class SlaveReplicationManager:
         response = reader.read_line()
         if response != b"+OK":
             raise ConnectionError()
+
+    def replconf(self, conn, args):
+        if args[0].upper() == "GETACK":
+            self.send_commands(conn, "REPLCONF", "ACK", str(self.offset))
 
     def send_psync(self, conn) -> None:
         self.send_commands(conn, "PSYNC", "?", "-1")
@@ -76,6 +90,8 @@ class SlaveReplicationManager:
 
                 command, remain = result
                 buffer = bytearray(remain)
+                if self.manager(conn, command[0], command[1:]):
+                    continue
                 command_manager.execute(command[0], command[1:])
 
     def start_replication(self):
