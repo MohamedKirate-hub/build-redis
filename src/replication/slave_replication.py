@@ -77,25 +77,16 @@ class SlaveReplicationManager:
         rdb_data = reader.read_some(rdb_size)
 
     def listen_to_master(self, conn, command_manager):
-        buffer = bytearray()
+        reader = SocketReader(conn)
         while True:
-            chunk = conn.recv(4096)
-            if not chunk:
+            try:
+                command = reader.read_array(self.parser)
+            except ConnectionError:
                 break
-            buffer.extend(chunk)
 
-            while buffer:
-                result = self.parser.parse_array(bytes(buffer))
-                if result is None:
-                    break
-
-                command, remain = result
-                buffer = bytearray(remain)
-                consumed = len(buffer) - len(remain)
-                self.offset += consumed
-                if self.manager(conn, command[0], command[1:]):
-                    continue
-                command_manager.execute(command[0], command[1:])
+            if self.manager(conn, command[0], command[1:]):
+                continue
+            command_manager.execute(command[0], command[1:])
 
     def start_replication(self):
         conn = self.connect_to_master()

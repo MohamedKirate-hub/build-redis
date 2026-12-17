@@ -24,4 +24,14 @@ class SocketReader:
         result = self.buffer[:size]
         del self.buffer[:size]
         return result
-        
+
+    def read_array(self, parser):
+        while True:
+            if self.buffer:
+                result = parser.parse_array(bytes(self.buffer))
+                
+                if result is not None:
+                    command, remain = result
+                    self.buffer = bytearray(remain)
+                    return command
+            self.fill_buffer()
